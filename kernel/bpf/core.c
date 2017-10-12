@@ -2455,5 +2455,7 @@ bpf_arch_text_poke(void *ip, enum bpf_text_poke_type t,
 
 EXPORT_TRACEPOINT_SYMBOL_GPL(xdp_exception);
 
+#ifdef CONFIG_BPF_SYSCALL
 EXPORT_TRACEPOINT_SYMBOL_GPL(bpf_prog_get_type);
 EXPORT_TRACEPOINT_SYMBOL_GPL(bpf_prog_put_rcu);
+#endif
