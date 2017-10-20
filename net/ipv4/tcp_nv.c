@@ -102,11 +102,8 @@ struct tcpnv {
 	u32 nv_last_rtt;	/* last rtt */
 	u32 nv_min_rtt;		/* active min rtt. Used to determine slope */
 	u32 nv_min_rtt_new;	/* min rtt for future use */
-	u32 nv_base_rtt;        /* If non-zero it represents the threshold for
-				 * congestion */
-	u32 nv_lower_bound_rtt; /* Used in conjunction with nv_base_rtt. It is
-				 * set to 80% of nv_base_rtt. It helps reduce
-				 * unfairness between flows */
+	u32 nv_base_rtt;	/* congestion threshold supplied by BPF */
+	u32 nv_lower_bound_rtt; /* 80% of nv_base_rtt */
 	u32 nv_rtt_max_rate;	/* max rate seen during current RTT */
 	u32 nv_rtt_start_seq;	/* current RTT ends when packet arrives
 				 * acking beyond nv_rtt_start_seq */
@@ -143,15 +140,11 @@ static void tcpnv_init(struct sock *sk)
 
 	tcpnv_reset(ca, sk);
 
-	/* See if base_rtt is available from socket_ops bpf program.
-	 * It is meant to be used in environments, such as communication
-	 * within a datacenter, where we have reasonable estimates of
-	 * RTTs
-	 */
+	/* Ask a socket-ops program for a path-specific congestion threshold. */
 	base_rtt = tcp_call_bpf(sk, BPF_SOCK_OPS_BASE_RTT, 0, NULL);
 	if (base_rtt > 0) {
 		ca->nv_base_rtt = base_rtt;
-		ca->nv_lower_bound_rtt = (base_rtt * 205) >> 8; /* 80% */
+		ca->nv_lower_bound_rtt = (base_rtt * 205) >> 8;
 	} else {
 		ca->nv_base_rtt = 0;
 		ca->nv_lower_bound_rtt = 0;
@@ -166,17 +159,13 @@ static void tcpnv_init(struct sock *sk)
 	ca->cwnd_growth_factor = 0;
 }
 
-/* If provided, apply upper (base_rtt) and lower (lower_bound_rtt)
- * bounds to RTT.
- */
-inline u32 nv_get_bounded_rtt(struct tcpnv *ca, u32 val)
+static inline u32 nv_get_bounded_rtt(const struct tcpnv *ca, u32 val)
 {
-	if (ca->nv_lower_bound_rtt > 0 && val < ca->nv_lower_bound_rtt)
+	if (ca->nv_lower_bound_rtt && val < ca->nv_lower_bound_rtt)
 		return ca->nv_lower_bound_rtt;
-	else if (ca->nv_base_rtt > 0 && val > ca->nv_base_rtt)
+	if (ca->nv_base_rtt && val > ca->nv_base_rtt)
 		return ca->nv_base_rtt;
-	else
-		return val;
+	return val;
 }
 
 static void tcpnv_cong_avoid(struct sock *sk, u32 ack, u32 acked)
@@ -309,7 +298,7 @@ static void tcpnv_acked(struct sock *sk, const struct ack_sample *sample)
 	if (ca->nv_eval_call_cnt < 255)
 		ca->nv_eval_call_cnt++;
 
-	/* Apply bounds to rtt. Only used to update min_rtt */
+	/* Apply the BPF-provided bounds only to minimum-RTT tracking. */
 	avg_rtt = nv_get_bounded_rtt(ca, avg_rtt);
 
 	/* update min rtt if necessary */
