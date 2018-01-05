@@ -5674,6 +5674,9 @@ static bool xdp_is_valid_access(int off, int size,
 	case offsetof(struct xdp_md, data_end):
 		info->reg_type = PTR_TO_PACKET_END;
 		break;
+	case offsetof(struct xdp_md, ingress_ifindex):
+	case offsetof(struct xdp_md, rx_queue_index):
+		break;
 	}
 
 	return __is_valid_xdp_access(off, size, type);
