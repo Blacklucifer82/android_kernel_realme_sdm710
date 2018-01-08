@@ -530,7 +530,7 @@ int bpf_remove_insns(struct bpf_prog *prog, u32 off, u32 cnt)
 	return err;
 }
 
-static void bpf_prog_kallsyms_del_subprogs(struct bpf_prog *fp)
+void bpf_prog_kallsyms_del_subprogs(struct bpf_prog *fp)
 {
 	int i;
 
