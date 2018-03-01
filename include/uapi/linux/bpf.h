@@ -2218,7 +2218,12 @@ enum bpf_func_id {
 /* flags used by BPF_FUNC_get_stack only. */
 #define BPF_F_USER_BUILD_ID		(1ULL << 11)
 
-/* BPF_FUNC_perf_event_output flags and BPF_FUNC_perf_event_read. */
+/* BPF_FUNC_skb_set_tunnel_key flags. */
+#define BPF_F_ZERO_CSUM_TX		(1ULL << 1)
+#define BPF_F_DONT_FRAGMENT		(1ULL << 2)
+#define BPF_F_SEQ_NUMBER		8ULL
+
+/* BPF_FUNC_perf_event_output and BPF_FUNC_perf_event_read flags. */
 #define BPF_F_INDEX_MASK		0xffffffffULL
 #define BPF_F_CURRENT_CPU		BPF_F_INDEX_MASK
 /* BPF_FUNC_perf_event_output for sk_buff input context. */
@@ -2229,7 +2234,6 @@ enum bpf_func_id {
 
 /* BPF_FUNC_sysctl_get_name flags. */
 #define BPF_F_SYSCTL_BASE_NAME		(1ULL << 0)
-
 /* BPF_FUNC_<kernel_obj>_storage_get flags */
 #define BPF_LOCAL_STORAGE_GET_F_CREATE	(1ULL << 0)
 /* Kept for source compatibility with the original socket helper. */
