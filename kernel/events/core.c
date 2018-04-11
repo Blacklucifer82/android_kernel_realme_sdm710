@@ -8397,7 +8397,9 @@ static const struct attribute_group *probe_attr_groups[] = {
 	&probe_format_group,
 	NULL,
 };
+#endif
 
+#ifdef CONFIG_KPROBE_EVENT
 static int perf_kprobe_event_init(struct perf_event *event);
 static struct pmu perf_kprobe = {
 	.task_ctx_nr	= perf_sw_context,
@@ -8417,6 +8419,8 @@ static int perf_kprobe_event_init(struct perf_event *event)
 
 	if (event->attr.type != perf_kprobe.type)
 		return -ENOENT;
+	if (!capable(CAP_SYS_ADMIN))
+		return -EACCES;
 	/*
 	 * no branch sampling for probe events
 	 */
@@ -8454,6 +8458,8 @@ static int perf_uprobe_event_init(struct perf_event *event)
 
 	if (event->attr.type != perf_uprobe.type)
 		return -ENOENT;
+	if (!capable(CAP_SYS_ADMIN))
+		return -EACCES;
 	/*
 	 * no branch sampling for probe events
 	 */
