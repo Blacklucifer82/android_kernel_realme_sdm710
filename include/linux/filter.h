@@ -585,7 +585,8 @@ struct bpf_prog {
 				blinded:1,	/* Was blinded */
 				is_func:1,	/* program is a bpf function */
 				xdp_adjust_head:1, /* Adjusting pkt head? */
-				call_get_func_ip:1; /* Uses bpf_get_func_ip() */
+				call_get_func_ip:1, /* Uses bpf_get_func_ip() */
+				has_callchain_buf:1; /* callchain buffer allocated? */
 	kmemcheck_bitfield_end(meta);
 	enum bpf_prog_type	type;		/* Type of BPF program */
 	enum bpf_attach_type	expected_attach_type; /* For some prog types */
