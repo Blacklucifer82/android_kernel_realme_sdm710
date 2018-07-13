@@ -902,7 +902,9 @@ static size_t rtnl_port_size(const struct net_device *dev,
 static size_t rtnl_xdp_size(const struct net_device *dev)
 {
 	size_t xdp_size = nla_total_size(0) +	/* nest IFLA_XDP */
-			  nla_total_size(1);	/* XDP_ATTACHED */
+			  nla_total_size(1) +	/* XDP_ATTACHED */
+			  nla_total_size(4) +	/* XDP_PROG_ID or 1st mode */
+			  nla_total_size(4);	/* second per-mode ID */
 
 	if (!dev->netdev_ops->ndo_bpf)
 		return 0;
@@ -1254,24 +1256,89 @@ static int rtnl_fill_link_ifmap(struct sk_buff *skb, struct net_device *dev)
 	return 0;
 }
 
-static int rtnl_xdp_fill(struct sk_buff *skb, struct net_device *dev)
+static u32 rtnl_xdp_prog_skb(struct net_device *dev)
 {
-	struct netdev_bpf bpf_op = {};
-	struct nlattr *xdp;
+	const struct bpf_prog *generic_xdp_prog;
+
+	ASSERT_RTNL();
+
+	generic_xdp_prog = rtnl_dereference(dev->xdp_prog);
+	return generic_xdp_prog ? generic_xdp_prog->aux->id : 0;
+}
+
+static u32 rtnl_xdp_prog_drv(struct net_device *dev)
+{
+	return __dev_xdp_query(dev, dev->netdev_ops->ndo_bpf,
+			       XDP_QUERY_PROG);
+}
+
+static u32 rtnl_xdp_prog_hw(struct net_device *dev)
+{
+	return __dev_xdp_query(dev, dev->netdev_ops->ndo_bpf,
+			       XDP_QUERY_PROG_HW);
+}
+
+static int rtnl_xdp_report_one(struct sk_buff *skb, struct net_device *dev,
+			       u32 *prog_id, u8 *mode, u8 target_mode,
+			       u32 attr,
+			       u32 (*get_prog_id)(struct net_device *dev))
+{
+	u32 current_id;
 	int err;
 
-	if (!dev->netdev_ops->ndo_bpf)
+	current_id = get_prog_id(dev);
+	if (!current_id)
 		return 0;
+
+	*prog_id = current_id;
+	err = nla_put_u32(skb, attr, current_id);
+	if (err)
+		return err;
+
+	if (*mode != XDP_ATTACHED_NONE)
+		*mode = XDP_ATTACHED_MULTI;
+	else
+		*mode = target_mode;
+
+	return 0;
+}
+
+static int rtnl_xdp_fill(struct sk_buff *skb, struct net_device *dev)
+{
+	struct nlattr *xdp;
+	u32 prog_id = 0;
+	u8 mode = XDP_ATTACHED_NONE;
+	int err;
+
 	xdp = nla_nest_start(skb, IFLA_XDP);
 	if (!xdp)
 		return -EMSGSIZE;
-	bpf_op.command = XDP_QUERY_PROG;
-	err = dev->netdev_ops->ndo_bpf(dev, &bpf_op);
+
+	err = rtnl_xdp_report_one(skb, dev, &prog_id, &mode,
+				  XDP_ATTACHED_SKB, IFLA_XDP_SKB_PROG_ID,
+				  rtnl_xdp_prog_skb);
 	if (err)
 		goto err_cancel;
-	err = nla_put_u8(skb, IFLA_XDP_ATTACHED, bpf_op.prog_attached);
+	err = rtnl_xdp_report_one(skb, dev, &prog_id, &mode,
+				  XDP_ATTACHED_DRV, IFLA_XDP_DRV_PROG_ID,
+				  rtnl_xdp_prog_drv);
 	if (err)
 		goto err_cancel;
+	err = rtnl_xdp_report_one(skb, dev, &prog_id, &mode,
+				  XDP_ATTACHED_HW, IFLA_XDP_HW_PROG_ID,
+				  rtnl_xdp_prog_hw);
+	if (err)
+		goto err_cancel;
+
+	err = nla_put_u8(skb, IFLA_XDP_ATTACHED, mode);
+	if (err)
+		goto err_cancel;
+
+	if (prog_id && mode != XDP_ATTACHED_MULTI) {
+		err = nla_put_u32(skb, IFLA_XDP_PROG_ID, prog_id);
+		if (err)
+			goto err_cancel;
+	}
 
 	nla_nest_end(skb, xdp);
 	return 0;
@@ -1509,6 +1576,11 @@ static const struct nla_policy ifla_xdp_policy[IFLA_XDP_MAX + 1] = {
 	[IFLA_XDP_FD]		= { .type = NLA_S32 },
 	[IFLA_XDP_EXPECTED_FD]	= { .type = NLA_S32 },
 	[IFLA_XDP_ATTACHED]	= { .type = NLA_U8 },
+	[IFLA_XDP_FLAGS]	= { .type = NLA_U32 },
+	[IFLA_XDP_PROG_ID]	= { .type = NLA_U32 },
+	[IFLA_XDP_DRV_PROG_ID]	= { .type = NLA_U32 },
+	[IFLA_XDP_SKB_PROG_ID]	= { .type = NLA_U32 },
+	[IFLA_XDP_HW_PROG_ID]	= { .type = NLA_U32 },
 };
 
 static const struct rtnl_link_ops *linkinfo_to_kind_ops(const struct nlattr *nla)
@@ -2203,7 +2275,10 @@ static int do_setlink(const struct sk_buff *skb,
 		if (err < 0)
 			goto errout;
 
-		if (xdp[IFLA_XDP_ATTACHED]) {
+		if (xdp[IFLA_XDP_ATTACHED] || xdp[IFLA_XDP_PROG_ID] ||
+		    xdp[IFLA_XDP_DRV_PROG_ID] ||
+		    xdp[IFLA_XDP_SKB_PROG_ID] ||
+		    xdp[IFLA_XDP_HW_PROG_ID]) {
 			err = -EINVAL;
 			goto errout;
 		}
