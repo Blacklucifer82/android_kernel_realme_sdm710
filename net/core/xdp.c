@@ -68,6 +68,6 @@ EXPORT_SYMBOL_GPL(xdp_rxq_info_unused);
 
 bool xdp_rxq_info_is_reg(struct xdp_rxq_info *xdp_rxq)
 {
-	return (xdp_rxq->reg_state == REG_STATE_REGISTERED);
+	return xdp_rxq->reg_state == REG_STATE_REGISTERED;
 }
 EXPORT_SYMBOL_GPL(xdp_rxq_info_is_reg);
