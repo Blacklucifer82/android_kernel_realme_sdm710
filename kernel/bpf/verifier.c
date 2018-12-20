@@ -13039,17 +13039,8 @@ skip_full_check:
 		ret = check_max_stack_depth(env);
 
 	/* instruction rewrites happen after this point */
-	if (is_priv) {
-		if (ret == 0)
-			opt_hard_wire_dead_code_branches(env);
-		if (ret == 0)
-			ret = opt_remove_dead_code(env);
-		if (ret == 0)
-			ret = opt_remove_nops(env);
-	} else {
-		if (ret == 0)
-			sanitize_dead_code(env);
-	}
+	if (ret == 0)
+		sanitize_dead_code(env);
 
 	if (ret == 0)
 		/* program is valid, convert *(u32*)(ctx + off) accesses */
