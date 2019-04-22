@@ -3185,6 +3185,7 @@ struct bpf_flow_keys {
  		};
  	};
 	__u32	flags;
+	__be32	flow_label;
 };
 
 /* User accessible data for SK_LOOKUP programs. Add new fields at the end. */
