@@ -2571,6 +2571,47 @@ struct bpf_cgroup_dev_ctx {
 	__u32 minor;
 };
 
+<<<<<<< HEAD
+=======
+struct bpf_raw_tracepoint_args {
+	__u64 args[0];
+};
+
+#define BPF_FLOW_DISSECTOR_F_PARSE_1ST_FRAG		(1U << 0)
+#define BPF_FLOW_DISSECTOR_F_STOP_AT_FLOW_LABEL		(1U << 1)
+#define BPF_FLOW_DISSECTOR_F_STOP_AT_ENCAP		(1U << 2)
+
+struct bpf_flow_keys {
+	__u16	nhoff;
+	__u16	thoff;
+	__u16	addr_proto;			/* ETH_P_* of valid addrs */
+	__u8	is_frag;
+	__u8	is_first_frag;
+	__u8	is_encap;
+	__u8	ip_proto;
+	__be16	n_proto;
+	__be16	sport;
+	__be16	dport;
+	union {
+		struct {
+			__be32	ipv4_src;
+			__be32	ipv4_dst;
+		};
+		struct {
+			__u32	ipv6_src[4];	/* in6_addr; network order */
+			__u32	ipv6_dst[4];	/* in6_addr; network order */
+		};
+	};
+	__u32	flags;
+};
+
+struct bpf_sysctl {
+	__u32	write;		/* Sysctl is being read (= 0) or written (= 1).
+				 * Allows 1,2,4-byte read, but no write.
+				 */
+};
+
+>>>>>>> 7a0c8d4b81b1 (BACKPORT: bpf/flow_dissector: pass input flags to BPF program)
 struct bpf_func_info {
 	__u32	insn_off;
 	__u32	type_id;
@@ -2614,6 +2655,10 @@ struct bpf_raw_tracepoint_args {
  	__u64 args[0];
 };
 
+#define BPF_FLOW_DISSECTOR_F_PARSE_1ST_FRAG		(1U << 0)
+#define BPF_FLOW_DISSECTOR_F_STOP_AT_FLOW_LABEL		(1U << 1)
+#define BPF_FLOW_DISSECTOR_F_STOP_AT_ENCAP		(1U << 2)
+
 struct bpf_flow_keys {
  	__u16	nhoff;
  	__u16	thoff;
@@ -2635,6 +2680,7 @@ struct bpf_flow_keys {
  			__u32	ipv6_dst[4];	/* in6_addr; network order */
  		};
  	};
+	__u32	flags;
 };
 
 /* User accessible data for SK_LOOKUP programs. Add new fields at the end. */
