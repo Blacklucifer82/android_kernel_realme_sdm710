@@ -102,21 +102,48 @@ int skb_flow_dissector_prog_query(const union bpf_attr *attr,
 int skb_flow_dissector_bpf_prog_attach(const union bpf_attr *attr,
  				       struct bpf_prog *prog)
 {
- 	struct bpf_prog *attached;
- 	struct net *net;
+	struct bpf_prog *attached;
+	struct net *net;
+	int ret = 0;
 
- 	net = current->nsproxy->net_ns;
- 	mutex_lock(&flow_dissector_mutex);
- 	attached = rcu_dereference_protected(net->flow_dissector_prog,
- 					     lockdep_is_held(&flow_dissector_mutex));
- 	if (attached) {
- 		/* Only one BPF program can be attached at a time */
- 		mutex_unlock(&flow_dissector_mutex);
- 		return -EEXIST;
- 	}
- 	rcu_assign_pointer(net->flow_dissector_prog, prog);
- 	mutex_unlock(&flow_dissector_mutex);
- 	return 0;
+	net = current->nsproxy->net_ns;
+	mutex_lock(&flow_dissector_mutex);
+
+	if (net == &init_net) {
+		/* BPF flow dissector in the root namespace overrides
+		 * any per-net-namespace one. When attaching to root,
+		 * make sure we don't have any BPF program attached
+		 * to the non-root namespaces.
+		 */
+		struct net *ns;
+
+		for_each_net(ns) {
+			if (rcu_access_pointer(ns->flow_dissector_prog)) {
+				ret = -EEXIST;
+				goto out;
+			}
+		}
+	} else {
+		/* Make sure root flow dissector is not attached
+		 * when attaching to the non-root namespace.
+		 */
+		if (rcu_access_pointer(init_net.flow_dissector_prog)) {
+			ret = -EEXIST;
+			goto out;
+		}
+	}
+
+	attached = rcu_dereference_protected(net->flow_dissector_prog,
+					     lockdep_is_held(&flow_dissector_mutex));
+	if (attached) {
+		/* Only one BPF program can be attached at a time */
+		ret = -EEXIST;
+		goto out;
+	}
+	rcu_assign_pointer(net->flow_dissector_prog, prog);
+out:
+	mutex_unlock(&flow_dissector_mutex);
+	return ret;
 }
 
 int skb_flow_dissector_bpf_prog_detach(const union bpf_attr *attr)
@@ -327,12 +354,15 @@ bool __skb_flow_dissect(const struct sk_buff *skb,
 
 		rcu_read_lock();
 
-		if (skb->dev)
-			attached = rcu_dereference(dev_net(skb->dev)->flow_dissector_prog);
-		else if (skb->sk)
-			attached = rcu_dereference(sock_net(skb->sk)->flow_dissector_prog);
-		else
-			WARN_ON_ONCE(1);
+		attached = rcu_dereference(init_net.flow_dissector_prog);
+		if (!attached) {
+			if (skb->dev)
+				attached = rcu_dereference(dev_net(skb->dev)->flow_dissector_prog);
+			else if (skb->sk)
+				attached = rcu_dereference(sock_net(skb->sk)->flow_dissector_prog);
+			else
+				WARN_ON_ONCE(1);
+		}
 		if (attached) {
 			ret = __skb_flow_bpf_dissect(attached, skb,
 						     flow_dissector,
