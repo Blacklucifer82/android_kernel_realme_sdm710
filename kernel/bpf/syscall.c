@@ -1785,25 +1785,28 @@ static int bpf_prog_release(struct inode *inode, struct file *filp)
 static void bpf_prog_get_stats(const struct bpf_prog *prog,
 			       struct bpf_prog_stats *stats)
 {
-	u64 nsecs = 0, cnt = 0;
+	u64 nsecs = 0, cnt = 0, misses = 0;
 	int cpu;
 
 	for_each_possible_cpu(cpu) {
 		const struct bpf_prog_stats *st;
 		unsigned int start;
-		u64 tnsecs, tcnt;
+		u64 tnsecs, tcnt, tmisses;
 
 		st = per_cpu_ptr(prog->aux->stats, cpu);
 		do {
 			start = u64_stats_fetch_begin_irq(&st->syncp);
 			tnsecs = st->nsecs;
 			tcnt = st->cnt;
+			tmisses = st->misses;
 		} while (u64_stats_fetch_retry_irq(&st->syncp, start));
 		nsecs += tnsecs;
 		cnt += tcnt;
+		misses += tmisses;
 	}
 	stats->nsecs = nsecs;
 	stats->cnt = cnt;
+	stats->misses = misses;
 }
 
 #ifdef CONFIG_PROC_FS
@@ -1822,14 +1825,16 @@ static void bpf_prog_show_fdinfo(struct seq_file *m, struct file *filp)
 		   "memlock:\t%llu\n"
 		   "prog_id:\t%u\n"
 		   "run_time_ns:\t%llu\n"
-		   "run_cnt:\t%llu\n",
+		   "run_cnt:\t%llu\n"
+		   "recursion_misses:\t%llu\n",
 		   prog->type,
 		   prog->jited,
 		   prog_tag,
 		   prog->pages * 1ULL << PAGE_SHIFT,
 		   prog->aux->id,
 		   stats.nsecs,
-		   stats.cnt);
+		   stats.cnt,
+		   stats.misses);
 }
 #endif
 
@@ -2527,6 +2532,9 @@ static int bpf_tracing_link_fill_link_info(const struct bpf_link *link,
 	struct bpf_tracing_link *tr_link =
 		container_of(link, struct bpf_tracing_link, link);
 	info->tracing.attach_type = tr_link->attach_type;
+	bpf_trampoline_unpack_key(tr_link->trampoline->key,
+				  &info->tracing.target_obj_id,
+				  &info->tracing.target_btf_id);
 	return 0;
 }
 
@@ -3496,6 +3504,7 @@ static int bpf_prog_get_info_by_fd(struct bpf_prog *prog,
 	bpf_prog_get_stats(prog, &stats);
 	info.run_time_ns = stats.nsecs;
 	info.run_cnt = stats.cnt;
+	info.recursion_misses = stats.misses;
 
 	if (!capable(CAP_SYS_ADMIN)) {
 		info.jited_prog_len = 0;
@@ -3648,25 +3657,33 @@ static int bpf_prog_get_info_by_fd(struct bpf_prog *prog,
 	ulen = info.nr_func_info;
 	info.nr_func_info = prog->aux->func_info_cnt;
 	if (info.nr_func_info && ulen) {
-		char __user *user_finfo;
+		if (bpf_dump_raw_ok()) {
+			char __user *user_finfo;
 
-		user_finfo = u64_to_user_ptr(info.func_info);
-		ulen = min_t(u32, info.nr_func_info, ulen);
-		if (copy_to_user(user_finfo, prog->aux->func_info,
-				 info.func_info_rec_size * ulen))
-			return -EFAULT;
+			user_finfo = u64_to_user_ptr(info.func_info);
+			ulen = min_t(u32, info.nr_func_info, ulen);
+			if (copy_to_user(user_finfo, prog->aux->func_info,
+					 info.func_info_rec_size * ulen))
+				return -EFAULT;
+		} else {
+			info.func_info = 0;
+		}
 	}
 
 	ulen = info.nr_line_info;
 	info.nr_line_info = prog->aux->nr_linfo;
 	if (info.nr_line_info && ulen) {
-		__u8 __user *user_linfo;
+		if (bpf_dump_raw_ok()) {
+			__u8 __user *user_linfo;
 
-		user_linfo = u64_to_user_ptr(info.line_info);
-		ulen = min_t(u32, info.nr_line_info, ulen);
-		if (copy_to_user(user_linfo, prog->aux->linfo,
-				 info.line_info_rec_size * ulen))
-			return -EFAULT;
+			user_linfo = u64_to_user_ptr(info.line_info);
+			ulen = min_t(u32, info.nr_line_info, ulen);
+			if (copy_to_user(user_linfo, prog->aux->linfo,
+					 info.line_info_rec_size * ulen))
+				return -EFAULT;
+		} else {
+			info.line_info = 0;
+		}
 	}
 
 	ulen = info.nr_jited_line_info;
@@ -3706,10 +3723,9 @@ static int bpf_prog_get_info_by_fd(struct bpf_prog *prog,
 						 BPF_TAG_SIZE))
 					return -EFAULT;
 			}
-		} else {
-			if (copy_to_user(user_prog_tags[0],
-					 prog->tag, BPF_TAG_SIZE))
-				return -EFAULT;
+		} else if (copy_to_user(user_prog_tags[0], prog->tag,
+					BPF_TAG_SIZE)) {
+			return -EFAULT;
 		}
 	}
 
