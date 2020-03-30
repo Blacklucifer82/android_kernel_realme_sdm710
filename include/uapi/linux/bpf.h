@@ -115,6 +115,7 @@ enum bpf_cmd {
 	BPF_MAP_LOOKUP_AND_DELETE_BATCH = 25,
 	BPF_MAP_UPDATE_BATCH = 26,
 	BPF_MAP_DELETE_BATCH = 27,
+	BPF_LINK_CREATE = 28,
 };
 
 enum bpf_map_type {
@@ -535,6 +536,24 @@ union bpf_attr {
 		__u32		btf_log_size;
 		__u32		btf_log_level;
 	};
+	struct {
+		__u32		pid;
+		__u32		fd;
+		__u32		flags;
+		__u32		buf_len;
+		__aligned_u64	buf;
+		__u32		prog_id;
+		__u32		fd_type;
+		__u64		probe_offset;
+		__u64		probe_addr;
+	} task_fd_query;
+
+	struct { /* struct used by BPF_LINK_CREATE command */
+		__u32		prog_fd;
+		__u32		target_fd;
+		__u32		attach_type;
+		__u32		flags;
+	} link_create;
 } __attribute__((aligned(8)));
 
 /* BPF helper function descriptions:
