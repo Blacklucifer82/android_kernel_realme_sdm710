@@ -342,14 +342,11 @@ static int bpf_mkobj(struct inode *dir, struct dentry *dentry, umode_t mode,
 		return bpf_mkobj_ops(dir, dentry, mode, &bpf_prog_iops, NULL);
 	case BPF_TYPE_MAP:
 		return bpf_mkobj_ops(dir, dentry, mode, &bpf_map_iops, NULL);
+	case BPF_TYPE_LINK:
+		return bpf_mkobj_ops(dir, dentry, mode, &bpf_link_iops, NULL);
 	default:
 		return -EPERM;
 	}
-}
-
-static int bpf_mklink(struct dentry *dentry, umode_t mode, void *arg)
-{
-	return bpf_mkobj_ops(dentry, mode, arg, &bpf_link_iops, NULL);
 }
 
 static struct dentry *
