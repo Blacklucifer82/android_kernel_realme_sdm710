@@ -740,6 +740,7 @@ struct xdp_buff {
 	void *data_end;
 	void *data_meta;
 	void *data_hard_start;
+	u32 frame_sz;
 	struct xdp_rxq_info *rxq;
 	struct xdp_txq_info *txq;
 };
