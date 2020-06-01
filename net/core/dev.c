@@ -4660,6 +4660,14 @@ static int generic_xdp_install(struct net_device *dev, struct netdev_bpf *xdp)
 	struct bpf_prog *new = xdp->prog;
 	int ret = 0;
 
+	if (new) {
+		u32 i;
+
+		for (i = 0; i < new->aux->used_map_cnt; i++)
+			if (dev_map_can_have_prog(new->aux->used_maps[i]))
+				return -EINVAL;
+	}
+
 	switch (xdp->command) {
 	case XDP_SETUP_PROG:
 		rcu_assign_pointer(dev->xdp_prog, new);
@@ -7223,10 +7231,13 @@ int dev_change_xdp_fd(struct net_device *dev, int fd, u32 flags)
 					     bpf_op == ops->ndo_bpf);
 		if (IS_ERR(prog))
 			return PTR_ERR(prog);
-
 		if (!(flags & XDP_FLAGS_HW_MODE) &&
 		    bpf_prog_is_dev_bound(prog->aux)) {
 			pr_err("using device-bound program without HW_MODE flag is not supported");
+			bpf_prog_put(prog);
+			return -EINVAL;
+		}
+		if (prog->expected_attach_type == BPF_XDP_DEVMAP) {
 			bpf_prog_put(prog);
 			return -EINVAL;
 		}
