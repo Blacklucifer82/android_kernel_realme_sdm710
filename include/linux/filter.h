@@ -701,6 +701,7 @@ struct xdp_buff {
 	void *data_meta;
 	void *data_hard_start;
 	struct xdp_rxq_info *rxq;
+	struct xdp_txq_info *txq;
 };
 
 /* Compute the linear packet data range [data, data_end) which
