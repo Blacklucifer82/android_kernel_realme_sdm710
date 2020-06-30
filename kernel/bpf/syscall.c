@@ -2810,7 +2810,7 @@ static int bpf_prog_detach(const union bpf_attr *attr)
 	case BPF_SK_SKB_STREAM_VERDICT:
 		return sock_map_prog_detach(attr, BPF_PROG_TYPE_SK_SKB);
 	case BPF_FLOW_DISSECTOR:
-		return netns_bpf_prog_detach(attr);
+		return netns_bpf_prog_detach(attr, BPF_PROG_TYPE_FLOW_DISSECTOR);
 	case BPF_CGROUP_SYSCTL:
 		ptype = BPF_PROG_TYPE_CGROUP_SYSCTL;
 		break;
