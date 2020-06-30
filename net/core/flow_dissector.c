@@ -76,14 +76,14 @@ int flow_dissector_bpf_prog_attach_check(struct net *net,
 		for_each_net(ns) {
 			if (ns == &init_net)
 				continue;
-			if (rcu_access_pointer(ns->bpf.progs[type]))
+			if (rcu_access_pointer(ns->bpf.run_array[type]))
 				return -EEXIST;
 		}
 	} else {
 		/* Make sure root flow dissector is not attached
 		 * when attaching to the non-root namespace.
 		 */
-		if (rcu_access_pointer(init_net.bpf.progs[type]))
+		if (rcu_access_pointer(init_net.bpf.run_array[type]))
 			return -EEXIST;
 	}
 
@@ -249,6 +249,7 @@ bool __skb_flow_dissect(const struct sk_buff *skb,
 	struct flow_dissector_key_vlan *key_vlan;
 	struct flow_dissector_key_keyid *key_keyid;
 	bool skip_vlan = false;
+	struct bpf_prog_array *run_array;
 	u8 ip_proto = 0;
 	bool ret;
 
@@ -276,21 +277,22 @@ bool __skb_flow_dissect(const struct sk_buff *skb,
 
 	if (skb) {
 		struct bpf_flow_keys flow_keys;
-		struct bpf_prog *attached = NULL;
 
 		rcu_read_lock();
 
-		attached = rcu_dereference(init_net.bpf.progs[NETNS_BPF_FLOW_DISSECTOR]);
-		if (!attached) {
+		run_array = rcu_dereference(init_net.bpf.run_array[NETNS_BPF_FLOW_DISSECTOR]);
+		if (!run_array) {
 			if (skb->dev)
-				attached = rcu_dereference(dev_net(skb->dev)->bpf.progs[NETNS_BPF_FLOW_DISSECTOR]);
+				run_array = rcu_dereference(dev_net(skb->dev)->bpf.run_array[NETNS_BPF_FLOW_DISSECTOR]);
 			else if (skb->sk)
-				attached = rcu_dereference(sock_net(skb->sk)->bpf.progs[NETNS_BPF_FLOW_DISSECTOR]);
+				run_array = rcu_dereference(sock_net(skb->sk)->bpf.run_array[NETNS_BPF_FLOW_DISSECTOR]);
 			else
 				WARN_ON_ONCE(1);
 		}
-		if (attached) {
-			ret = __skb_flow_bpf_dissect(attached, skb,
+		if (run_array) {
+			struct bpf_prog *prog = READ_ONCE(run_array->items[0].prog);
+
+			ret = __skb_flow_bpf_dissect(prog, skb,
 						     flow_dissector,
 						     &flow_keys);
 			__skb_flow_bpf_to_target(&flow_keys, flow_dissector,
@@ -298,8 +300,8 @@ bool __skb_flow_dissect(const struct sk_buff *skb,
 			rcu_read_unlock();
 			return ret;
 		}
- 		rcu_read_unlock();
- 	}
+		rcu_read_unlock();
+	}
 
 	if (dissector_uses_key(flow_dissector,
 			       FLOW_DISSECTOR_KEY_ETH_ADDRS)) {
