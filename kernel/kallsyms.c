@@ -28,6 +28,7 @@
 #ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
 #include <linux/susfs_def.h>
 #endif /* #ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS */
+#include <linux/security.h>
 
 #include <asm/sections.h>
 
@@ -705,7 +706,7 @@ static inline int kallsyms_for_perf(void)
  * Otherwise, require CAP_SYSLOG (assuming kptr_restrict isn't set to
  * block even that).
  */
-int kallsyms_show_value(void)
+int kallsyms_show_value(const struct cred *cred)
 {
 	switch (kptr_restrict) {
 	case 0:
@@ -713,7 +714,7 @@ int kallsyms_show_value(void)
 			return 1;
 	/* fallthrough */
 	case 1:
-		if (has_capability_noaudit(current, CAP_SYSLOG))
+		if (!security_capable_noaudit(cred, &init_user_ns, CAP_SYSLOG))
 			return 1;
 	/* fallthrough */
 	default:
@@ -734,7 +735,7 @@ static int kallsyms_open(struct inode *inode, struct file *file)
 		return -ENOMEM;
 	reset_iter(iter, 0);
 
-	iter->show_value = kallsyms_show_value();
+	iter->show_value = kallsyms_show_value(file->f_cred);
 	return 0;
 }
 
