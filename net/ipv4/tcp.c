@@ -441,7 +441,7 @@ void tcp_init_sock(struct sock *sk)
 }
 EXPORT_SYMBOL(tcp_init_sock);
 
-void tcp_init_transfer(struct sock *sk, int bpf_op)
+void tcp_init_transfer(struct sock *sk, int bpf_op, struct sk_buff *skb)
 {
 	struct inet_connection_sock *icsk = inet_csk(sk);
 
@@ -449,7 +449,7 @@ void tcp_init_transfer(struct sock *sk, int bpf_op)
 	icsk->icsk_af_ops->rebuild_header(sk);
 	tcp_init_metrics(sk);
 	icsk->icsk_ca_initialized = 0;
-	tcp_call_bpf(sk, bpf_op, 0, NULL);
+	bpf_skops_established(sk, bpf_op, skb);
 	if (!icsk->icsk_ca_initialized)
 		tcp_init_congestion_control(sk);
 	tcp_init_buffer_space(sk);
