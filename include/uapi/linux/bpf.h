@@ -2562,7 +2562,10 @@ struct bpf_sock_ops {
 #define BPF_SOCK_OPS_RTO_CB_FLAG	(1<<0)
 #define BPF_SOCK_OPS_RETRANS_CB_FLAG	(1<<1)
 #define BPF_SOCK_OPS_STATE_CB_FLAG	(1<<2)
-#define BPF_SOCK_OPS_ALL_CB_FLAGS       0x7		/* Mask of all currently
+#define BPF_SOCK_OPS_RTT_CB_FLAG	(1<<3)
+#define BPF_SOCK_OPS_PARSE_ALL_HDR_OPT_CB_FLAG	(1<<4)
+#define BPF_SOCK_OPS_PARSE_UNKNOWN_HDR_OPT_CB_FLAG	(1<<5)
+#define BPF_SOCK_OPS_ALL_CB_FLAGS       0x3F		/* Mask of all currently
 							 * supported cb flags
 							 */
 
