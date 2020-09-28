@@ -1516,6 +1516,13 @@ union bpf_attr {
  * 	Return
  * 		0 on success, or a negative error in case of failure.
  *
+ * long bpf_snprintf_btf(char *str, u32 str_size, struct btf_ptr *ptr, u32 btf_ptr_size, u64 flags)
+ *	Description
+ *		Use BTF to store a string representation of *ptr*->ptr in *str*,
+ *		using *ptr*->type_id.
+ *	Return
+ *		The number of bytes that were written, or negative error.
+ *
  * int bpf_probe_read_kernel(void *dst, u32 size, const void *unsafe_ptr)
  * 	Description
  * 		Safely attempt to read *size* bytes from kernel space address
@@ -2429,6 +2436,19 @@ struct bpf_flow_keys {
  			__u32	ipv6_dst[4];	/* in6_addr; network order */
  		};
  	};
+};
+struct btf_ptr {
+	void *ptr;
+	__u32 type_id;
+	__u32 flags;
+};
+
+enum {
+	BTF_F_COMPACT	= (1ULL << 0),
+	BTF_F_NONAME	= (1ULL << 1),
+	BTF_F_PTR_RAW	= (1ULL << 2),
+	BTF_F_ZERO	= (1ULL << 3),
+};
 };
 
 #endif /* _UAPI__LINUX_BPF_H__ */
