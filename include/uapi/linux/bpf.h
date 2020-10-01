@@ -420,6 +420,9 @@ enum bpf_stats_type {
 /* Enable memory-mapping BPF map */
 #define BPF_F_MMAPABLE		(1U << 10)
 
+/* Share perf_event among processes */
+#define BPF_F_PRESERVE_ELEMS	(1U << 11)
+
 /* flags for BPF_PROG_QUERY */
 #define BPF_F_QUERY_EFFECTIVE	(1U << 0)
 
