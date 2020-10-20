@@ -2635,6 +2635,14 @@ struct bpf_fib_lookup {
 	__u8	smac[6];
 	__u8	dmac[6];
 };
+
+struct bpf_redir_neigh {
+	__u32 nh_family;
+	union {
+		__be32	ipv4_nh;
+		__u32	ipv6_nh[4];
+	};
+};
 struct bpf_func_info {
 	__u32	insn_off;
 	__u32	type_id;
