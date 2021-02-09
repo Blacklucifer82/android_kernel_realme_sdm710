@@ -2571,47 +2571,6 @@ struct bpf_cgroup_dev_ctx {
 	__u32 minor;
 };
 
-<<<<<<< HEAD
-=======
-struct bpf_raw_tracepoint_args {
-	__u64 args[0];
-};
-
-#define BPF_FLOW_DISSECTOR_F_PARSE_1ST_FRAG		(1U << 0)
-#define BPF_FLOW_DISSECTOR_F_STOP_AT_FLOW_LABEL		(1U << 1)
-#define BPF_FLOW_DISSECTOR_F_STOP_AT_ENCAP		(1U << 2)
-
-struct bpf_flow_keys {
-	__u16	nhoff;
-	__u16	thoff;
-	__u16	addr_proto;			/* ETH_P_* of valid addrs */
-	__u8	is_frag;
-	__u8	is_first_frag;
-	__u8	is_encap;
-	__u8	ip_proto;
-	__be16	n_proto;
-	__be16	sport;
-	__be16	dport;
-	union {
-		struct {
-			__be32	ipv4_src;
-			__be32	ipv4_dst;
-		};
-		struct {
-			__u32	ipv6_src[4];	/* in6_addr; network order */
-			__u32	ipv6_dst[4];	/* in6_addr; network order */
-		};
-	};
-	__u32	flags;
-};
-
-struct bpf_sysctl {
-	__u32	write;		/* Sysctl is being read (= 0) or written (= 1).
-				 * Allows 1,2,4-byte read, but no write.
-				 */
-};
-
->>>>>>> 7a0c8d4b81b1 (BACKPORT: bpf/flow_dissector: pass input flags to BPF program)
 struct bpf_func_info {
 	__u32	insn_off;
 	__u32	type_id;
@@ -2720,6 +2679,26 @@ enum {
 	BTF_F_NONAME	= (1ULL << 1),
 	BTF_F_PTR_RAW	= (1ULL << 2),
 	BTF_F_ZERO	= (1ULL << 3),
+};
+
+/* bpf_check_mtu flags */
+enum bpf_check_mtu_flags {
+	BPF_MTU_CHK_SEGS  = (1U << 0),
+};
+
+enum bpf_check_mtu_ret {
+	BPF_MTU_CHK_RET_SUCCESS,
+	BPF_MTU_CHK_RET_FRAG_NEEDED,
+	BPF_MTU_CHK_RET_SEGS_TOOBIG,
+};
+
+enum bpf_task_fd_type {
+	BPF_FD_TYPE_RAW_TRACEPOINT,
+	BPF_FD_TYPE_TRACEPOINT,
+	BPF_FD_TYPE_KPROBE,
+	BPF_FD_TYPE_KRETPROBE,
+	BPF_FD_TYPE_UPROBE,
+	BPF_FD_TYPE_URETPROBE,
 };
 
 #endif /* _UAPI__LINUX_BPF_H__ */
