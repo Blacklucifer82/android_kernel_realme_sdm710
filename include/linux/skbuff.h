@@ -671,7 +671,12 @@ struct sk_buff {
 	void			*cb_next;
 	#endif /* OPLUS_FEATURE_WIFI_LIMMITBGSPEED */
 
-	unsigned long		_skb_refdst;
+	union {
+		unsigned long		_skb_refdst;
+#ifdef CONFIG_NET_SOCK_MSG
+		unsigned long		_sk_redir;
+#endif
+	};
 	void			(*destructor)(struct sk_buff *skb);
 #ifdef CONFIG_XFRM
 	struct	sec_path	*sp;
