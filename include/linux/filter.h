@@ -494,6 +494,9 @@ static inline bool insn_is_zext(const struct bpf_insn *insn)
 
 #define NOTRACE_BPF_CALL_1(name, ...)	BPF_CALL_x(1, notrace, name, __VA_ARGS__)
 
+#define BPF_CAST_CALL(x) \
+	((u64 (*)(u64, u64, u64, u64, u64))(x))
+
 #define bpf_ctx_range(TYPE, MEMBER)						\
 	offsetof(TYPE, MEMBER) ... offsetofend(TYPE, MEMBER) - 1
 #define bpf_ctx_range_till(TYPE, MEMBER1, MEMBER2)				\
