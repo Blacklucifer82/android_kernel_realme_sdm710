@@ -2135,8 +2135,7 @@ enum hrtimer_restart tcp_pace_kick(struct hrtimer *timer);
 struct sk_msg;
 struct sk_psock;
 
-int tcp_bpf_init(struct sock *sk);
-void tcp_bpf_reinit(struct sock *sk);
+int tcp_bpf_update_proto(struct sock *sk, bool restore);
 int tcp_bpf_sendmsg_redir(struct sock *sk, bool ingress,
 			  struct sk_msg *msg, u32 bytes, int flags);
 int tcp_bpf_recvmsg(struct sock *sk, struct msghdr *msg, size_t len,
