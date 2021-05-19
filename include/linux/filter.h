@@ -1060,9 +1060,10 @@ int xdp_do_generic_redirect(struct net_device *dev, struct sk_buff *skb,
  * This does not appear to be a real limitation for existing software.
  */
 int xdp_do_redirect(struct net_device *dev,
-		    struct xdp_buff *xdp,
-		    struct bpf_prog *prog);
+			    struct xdp_buff *xdp,
+			    struct bpf_prog *prog);
 void xdp_do_flush_map(void);
+void bpf_clear_redirect_map(struct bpf_map *map);
 
 /* Drivers not supporting XDP metadata can use this helper, which
  * rejects any room expansion for metadata as a result.
