@@ -35,6 +35,9 @@ extern struct sock *reuseport_select_sock(struct sock *sk,
 					  u32 hash,
 					  struct sk_buff *skb,
 					  int hdr_len);
+extern struct sock *reuseport_migrate_sock(struct sock *sk,
+					   struct sock *migrating_sk,
+					   struct sk_buff *skb);
 extern struct bpf_prog *reuseport_attach_prog(struct sock *sk,
 					      struct bpf_prog *prog);
 int reuseport_get_id(struct sock_reuseport *reuse);
