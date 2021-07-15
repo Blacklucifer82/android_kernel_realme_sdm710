@@ -96,6 +96,8 @@ bool btf_type_is_reg_int(const struct btf_type *t, u32 expected_size);
 
 int btf_find_spin_lock(const struct btf *btf, const struct btf_type *t);
 bool btf_type_is_void(const struct btf_type *t);
+int btf_find_timer(const struct btf *btf, const struct btf_type *t);
+s32 btf_find_by_name_kind(const struct btf *btf, const char *name, u8 kind);
 
 static inline bool btf_type_is_ptr(const struct btf_type *t)
 {
