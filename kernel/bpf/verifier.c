@@ -5371,6 +5371,14 @@ static int adjust_ptr_min_max_vals(struct bpf_verifier_env *env,
 			return -EACCES;
 		}
 		/* fall-through */
+	default:
+		if (reg_type_may_be_null(ptr_reg->type)) {
+			verbose(env,
+				"R%d pointer arithmetic on %s prohibited\n",
+				dst, reg_type_str[ptr_reg->type]);
+			return -EACCES;
+		}
+		break;
 	}
 
 	/* In case of 'scalar += pointer', dst_reg inherits pointer type and id.
