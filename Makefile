@@ -1268,6 +1268,7 @@ $(RESOLVE_BTFIDS): FORCE
 		OUTPUT=$(dir $(RESOLVE_BTFIDS)) \
 		HOSTCC="$(HOSTCC)" HOSTCFLAGS="$(HOSTCFLAGS)" \
 		HOSTLDFLAGS="$(HOSTLDFLAGS)"
+
 # Check for CONFIG flags that require compiler support. Abort the build
 # after .config has been processed, but before the kernel build starts.
 #
