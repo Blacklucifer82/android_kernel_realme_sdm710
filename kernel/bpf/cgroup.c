@@ -1303,6 +1303,7 @@ int __cgroup_bpf_run_filter_getsockopt(struct sock *sk, int level,
 			ret = -EFAULT;
 			goto out;
 		}
+		orig_optlen = ctx.optlen;
 
 		if (ctx.optlen < 0) {
 			ret = -EFAULT;
