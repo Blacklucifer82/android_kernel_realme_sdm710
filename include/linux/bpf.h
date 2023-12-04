@@ -9,6 +9,7 @@
 
 #include <uapi/linux/bpf.h>
 
+#include <linux/rcupdate.h>
 #include <linux/workqueue.h>
 #include <linux/file.h>
 #include <linux/percpu.h>
@@ -140,9 +141,14 @@ struct bpf_map {
 	struct user_struct *user;
 	const struct bpf_map_ops *ops;
 	bool frozen; /* write-oncewrite-once; write-protected by freeze_mutex */
-	struct work_struct work;
 	atomic64_t usercnt;
 	struct bpf_map *inner_map_meta;
+	/* rcu is used before freeing and work is only used during freeing */
+	union {
+		struct work_struct work;
+		struct rcu_head rcu;
+	};
+	bool free_after_rcu_gp;
 #ifdef CONFIG_SECURITY
 	void *security;
 #endif
