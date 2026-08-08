@@ -543,8 +543,10 @@ struct bpf_trampoline {
 #ifdef CONFIG_BPF_JIT
 struct bpf_trampoline *bpf_trampoline_get(
 	u64 key, struct bpf_attach_target_info *tgt_info);
-int bpf_trampoline_link_prog(struct bpf_prog *prog);
-int bpf_trampoline_unlink_prog(struct bpf_prog *prog);
+int bpf_trampoline_link_prog(struct bpf_prog *prog,
+			     struct bpf_trampoline *tr);
+int bpf_trampoline_unlink_prog(struct bpf_prog *prog,
+			       struct bpf_trampoline *tr);
 void bpf_trampoline_put(struct bpf_trampoline *tr);
 #else
 static inline struct bpf_trampoline *bpf_trampoline_get(
@@ -553,12 +555,14 @@ static inline struct bpf_trampoline *bpf_trampoline_get(
 	return NULL;
 }
 
-static inline int bpf_trampoline_link_prog(struct bpf_prog *prog)
+static inline int bpf_trampoline_link_prog(struct bpf_prog *prog,
+					   struct bpf_trampoline *tr)
 {
 	return -ENOTSUPP;
 }
 
-static inline int bpf_trampoline_unlink_prog(struct bpf_prog *prog)
+static inline int bpf_trampoline_unlink_prog(struct bpf_prog *prog,
+					     struct bpf_trampoline *tr)
 {
 	return -ENOTSUPP;
 }
@@ -590,13 +594,19 @@ struct bpf_prog_aux {
 	u32 max_rdonly_access;
 	u32 max_rdwr_access;
 	const struct bpf_ctx_arg_aux *ctx_arg_info;
+<<<<<<< HEAD
 	struct bpf_prog *linked_prog;
 	bool verifier_zext; /* Zero extensions has been inserted by verifier. */
 	bool offload_requested;
+=======
+	struct mutex dst_mutex; /* protects dst_* after prog becomes visible */
+	struct bpf_prog *dst_prog;
+	struct bpf_trampoline *dst_trampoline;
+	bool verifier_zext; /* Zero extensions have been inserted by verifier. */
+>>>>>>> 5d23f8408f29 (BACKPORT: bpf: Move prog->aux->linked_prog and trampoline into bpf_link on attach)
 	bool attach_btf_trace; /* true if attaching to BTF-enabled raw tp */
 	bool func_proto_unreliable;
 	enum bpf_tramp_prog_type trampoline_prog_type;
-	struct bpf_trampoline *trampoline;
 	struct hlist_node tramp_hlist;
 	/* BTF_KIND_FUNC_PROTO for valid attach_btf_id */
 	const struct btf_type *attach_func_proto;
