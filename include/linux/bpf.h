@@ -594,18 +594,13 @@ struct bpf_prog_aux {
 	u32 max_rdonly_access;
 	u32 max_rdwr_access;
 	const struct bpf_ctx_arg_aux *ctx_arg_info;
-<<<<<<< HEAD
-	struct bpf_prog *linked_prog;
-	bool verifier_zext; /* Zero extensions has been inserted by verifier. */
-	bool offload_requested;
-=======
 	struct mutex dst_mutex; /* protects dst_* after prog becomes visible */
 	struct bpf_prog *dst_prog;
 	struct bpf_trampoline *dst_trampoline;
 	enum bpf_prog_type saved_dst_prog_type;
 	enum bpf_attach_type saved_dst_attach_type;
 	bool verifier_zext; /* Zero extensions have been inserted by verifier. */
->>>>>>> 5d23f8408f29 (BACKPORT: bpf: Move prog->aux->linked_prog and trampoline into bpf_link on attach)
+	bool offload_requested;
 	bool attach_btf_trace; /* true if attaching to BTF-enabled raw tp */
 	bool func_proto_unreliable;
 	enum bpf_tramp_prog_type trampoline_prog_type;
