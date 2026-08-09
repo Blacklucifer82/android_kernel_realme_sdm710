@@ -1703,6 +1703,8 @@ static void bpf_prog_put_deferred(struct work_struct *work)
 	aux = container_of(work, struct bpf_prog_aux, work);
 	prog = aux->prog;
 
+	if (aux->attach_btf)
+		btf_put(aux->attach_btf);
 	perf_event_bpf_event(prog, PERF_BPF_EVENT_PROG_UNLOAD, 0);
 	__bpf_prog_put_noref(prog, true);
 }
@@ -2077,6 +2079,22 @@ static int bpf_prog_load(union bpf_attr *attr, bpfptr_t uattr)
 	prog->aux->attach_btf_id = attr->attach_btf_id;
 	prog->aux->offload_requested = !!attr->prog_ifindex;
 	prog->aux->sleepable = attr->prog_flags & BPF_F_SLEEPABLE;
+	if (attr->attach_btf_id && !attr->attach_prog_fd) {
+		struct btf *btf;
+
+		btf = bpf_get_btf_vmlinux();
+		if (IS_ERR(btf)) {
+			err = PTR_ERR(btf);
+			goto free_prog_nouncharge;
+		}
+		if (!btf) {
+			err = -EINVAL;
+			goto free_prog_nouncharge;
+		}
+
+		btf_get(btf);
+		prog->aux->attach_btf = btf;
+	}
 	if (attr->attach_prog_fd) {
 		struct bpf_prog *tgt_prog;
 
@@ -2172,6 +2190,8 @@ free_prog:
 free_prog_sec:
 	security_bpf_prog_free(prog->aux);
 free_prog_nouncharge:
+	if (prog->aux->attach_btf)
+		btf_put(prog->aux->attach_btf);
 	bpf_prog_free(prog);
 	return err;
 }
@@ -2497,7 +2517,7 @@ static int bpf_tracing_prog_attach(struct bpf_prog *prog,
 			tgt_prog = NULL;
 			goto out_put_prog;
 		}
-		key = bpf_trampoline_compute_key(tgt_prog, btf_id);
+		key = bpf_trampoline_compute_key(tgt_prog, NULL, btf_id);
 	}
 
 	link = kzalloc(sizeof(*link), GFP_USER);
@@ -2517,7 +2537,8 @@ static int bpf_tracing_prog_attach(struct bpf_prog *prog,
 			goto out_unlock;
 		}
 		btf_id = prog->aux->attach_btf_id;
-		key = bpf_trampoline_compute_key(NULL, btf_id);
+		key = bpf_trampoline_compute_key(NULL, prog->aux->attach_btf,
+						 btf_id);
 	}
 	if (!prog->aux->dst_trampoline ||
 	    (key && key != prog->aux->dst_trampoline->key)) {
@@ -3546,7 +3567,7 @@ static int bpf_prog_get_info_by_fd(struct bpf_prog *prog,
 	}
 
 	if (prog->aux->btf)
-		info.btf_id = btf_id(prog->aux->btf);
+		info.btf_id = btf_obj_id(prog->aux->btf);
 
 	ulen = info.nr_func_info;
 	info.nr_func_info = prog->aux->func_info_cnt;
@@ -3648,7 +3669,7 @@ static int bpf_map_get_info_by_fd(struct bpf_map *map,
 	memcpy(info.name, map->name, sizeof(map->name));
 
 	if (map->btf) {
-		info.btf_id = btf_id(map->btf);
+		info.btf_id = btf_obj_id(map->btf);
 		info.btf_key_type_id = map->btf_key_type_id;
 		info.btf_value_type_id = map->btf_value_type_id;
 	}
