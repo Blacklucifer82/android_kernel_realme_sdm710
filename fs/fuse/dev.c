@@ -493,9 +493,15 @@ static void request_wait_answer(struct fuse_conn *fc, struct fuse_req *req)
 	 * Either request is already in userspace, or it was forced.
 	 * Wait it out.
 	 */
-	while (!test_bit(FR_FINISHED, &req->flags))
+	while (!test_bit(FR_FINISHED, &req->flags)) {
+		if (fatal_signal_pending(current)) {
+			wait_event(req->waitq,
+				   test_bit(FR_FINISHED, &req->flags));
+			break;
+		}
 		wait_event_freezable(req->waitq,
-				test_bit(FR_FINISHED, &req->flags));
+				     test_bit(FR_FINISHED, &req->flags));
+	}
 }
 
 static void __fuse_request_send(struct fuse_conn *fc, struct fuse_req *req)
