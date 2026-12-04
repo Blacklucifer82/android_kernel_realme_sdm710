@@ -313,7 +313,7 @@ void simple_lmk_mm_freed(struct mm_struct *mm)
 static int simple_lmk_vmpressure_cb(struct notifier_block *nb,
 				    unsigned long pressure, void *data)
 {
-	if (pressure == 100 &&
+	if (pressure >= 90 &&
 	    si_mem_available() <= (long)((totalram_pages() * 3) >> 4)) {
 		atomic_set(&needs_reclaim, 1);
 		smp_mb__after_atomic();
