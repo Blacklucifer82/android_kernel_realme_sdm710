@@ -2032,7 +2032,8 @@ static ssize_t fuse_dev_do_write(struct fuse_dev *fud,
 
 	err = copy_out_args(cs, &req->out, nbytes);
 	fuse_copy_finish(cs);
-	if (!err && req->in.h.opcode == FUSE_CANONICAL_PATH) {
+	if (!err && !oh.error && req->in.h.opcode == FUSE_CANONICAL_PATH &&
+	    req->out.args[0].size > 0) {
 		char *path = (char *)req->out.args[0].value;
 
 		path[req->out.args[0].size - 1] = 0;
