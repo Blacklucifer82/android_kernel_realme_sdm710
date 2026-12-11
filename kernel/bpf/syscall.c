@@ -857,7 +857,6 @@ static int bpf_map_copy_value(struct bpf_map *map, void *key, void *value,
 
 	return err;
 }
-}
 
 /* last field in 'union bpf_attr' used by this command */
 #define BPF_MAP_LOOKUP_ELEM_LAST_FIELD flags
