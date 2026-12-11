@@ -2773,7 +2773,7 @@ static const struct btf_kind_operations float_ops = {
 	.check_member		= btf_float_check_member,
 	.check_kflag_member	= btf_generic_check_kflag_member,
 	.log_details		= btf_float_log,
-	.show			= btf_df_show,
+	.seq_show		= btf_df_seq_show,
 };
 
 static int btf_func_proto_check(struct btf_verifier_env *env,
