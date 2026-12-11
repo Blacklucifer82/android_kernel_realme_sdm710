@@ -244,7 +244,6 @@ enum bpf_arg_type {
 	ARG_PTR_TO_SOCKET,	/* pointer to full struct bpf_sock */
 	ARG_PTR_TO_INT,		/* pointer to int */
 	ARG_PTR_TO_LONG,	/* pointer to long */
-	ARG_PTR_TO_SOCKET,	/* pointer to bpf_sock (fullsock) */
 	ARG_PTR_TO_BTF_ID,	/* pointer to in-kernel struct */
 	ARG_PTR_TO_BTF_ID_SOCK_COMMON, /* in-kernel sock_common or bpf_sock */
 	ARG_PTR_TO_ALLOC_MEM,	/* pointer to dynamically allocated memory */

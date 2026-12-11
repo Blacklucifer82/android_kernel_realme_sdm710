@@ -3789,9 +3789,6 @@ static const struct bpf_reg_types func_types = {
 static const struct bpf_reg_types stack_types = {
 	.types = { PTR_TO_STACK },
 };
-static const struct bpf_reg_types fullsock_types = {
-	.types = { PTR_TO_SOCKET },
-};
 
 static const struct bpf_reg_types const_str_types = {
 	.types = { PTR_TO_MAP_VALUE },
