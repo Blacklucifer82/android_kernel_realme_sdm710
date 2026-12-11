@@ -774,7 +774,7 @@ int32_t cam_actuator_i2c_pkt_parse(struct cam_actuator_ctrl_t *a_ctrl,
         sizeof(config)))
         return -EFAULT;
     rc = cam_mem_get_cpu_buf(config.packet_handle,
-        (uint64_t *)&generic_ptr, &len_of_buff);
+        (uintptr_t *)&generic_ptr, &len_of_buff);
     if (rc < 0) {
         CAM_ERR(CAM_ACTUATOR, "Error in converting command Handle %d",
         	rc);
@@ -803,7 +803,7 @@ int32_t cam_actuator_i2c_pkt_parse(struct cam_actuator_ctrl_t *a_ctrl,
         	if (!total_cmd_buf_in_bytes)
         		continue;
         	rc = cam_mem_get_cpu_buf(cmd_desc[i].mem_handle,
-        			(uint64_t *)&generic_ptr, &len_of_buff);
+        			(uintptr_t *)&generic_ptr, &len_of_buff);
         	if (rc < 0) {
         		CAM_ERR(CAM_ACTUATOR, "Failed to get cpu buf");
         		return rc;
