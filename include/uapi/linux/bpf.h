@@ -2460,6 +2460,5 @@ enum {
 	BTF_F_PTR_RAW	= (1ULL << 2),
 	BTF_F_ZERO	= (1ULL << 3),
 };
-};
 
 #endif /* _UAPI__LINUX_BPF_H__ */
