@@ -805,7 +805,7 @@ int oplus_battery_get_property(struct power_supply *psy,
 			break;
 #endif
 		default:
-			pr_err("get prop %d is not supported in batt\n", psp);
+			pr_debug("get prop %d is not supported in batt\n", psp);
 			ret = -EINVAL;
 			break;
 	}
@@ -4807,12 +4807,12 @@ static void oplus_chg_get_battery_data(struct oplus_chg_chip *chip)
 #ifdef OPLUS_CHG_SUSPEND_UI_SOC_OPT
 		if (get_soc_feature() && (!chip->charger_exist)) {
 		chip->modify_soc = oplus_gauge_get_batt_soc();
-		chg_err("get_battery_data [soc_ajust_feature]:chip->modify_soc[%d]\n", chip->modify_soc);
+		chg_debug("get_battery_data [soc_ajust_feature]:chip->modify_soc[%d]\n", chip->modify_soc);
 		} else {
 #endif
 			chip->soc = oplus_gauge_get_batt_soc();
 #ifdef OPLUS_CHG_SUSPEND_UI_SOC_OPT
-			chg_err("get_battery_data [soc_ajust_feature]:chip->soc[%d]\n", chip->soc);
+			chg_debug("get_battery_data [soc_ajust_feature]:chip->soc[%d]\n", chip->soc);
 		}
 #endif
 		chip->batt_fcc = oplus_gauge_get_batt_fcc() * chip->vbatt_num;
@@ -4900,7 +4900,7 @@ void soc_modfiy_callback(void)
 	if (get_soc_feature()) {
 		soc_ajusting = true;
 		night_count++;
-		chg_err("[soc_ajust_feature]:soc_store0[%d], soc_store1[%d]g_charger_chip->soc[%d], night_count[%d]\n",
+		chg_debug("[soc_ajust_feature]:soc_store0[%d], soc_store1[%d]g_charger_chip->soc[%d], night_count[%d]\n",
 			soc_store[0], soc_store[1], g_charger_chip->soc, night_count);
 		if (night_count == 1) {
 			g_charger_chip->soc = g_charger_chip->soc - soc_store[0] + soc_store[1];
@@ -4914,11 +4914,11 @@ void soc_modfiy_callback(void)
 		soc_store[0] = g_charger_chip->modify_soc;
 	} else {
 		soc_ajusting = false;
-		chg_err("[soc_ajust_feature]:turned_off\n");
+		chg_debug("[soc_ajust_feature]:turned_off\n");
 	}
-	chg_err("[soc_ajust_feature]:modify_soc[%d], soc[%d], soc_ajusting[%d], real_soc[%d]\n",
+	chg_debug("[soc_ajust_feature]:modify_soc[%d], soc[%d], soc_ajusting[%d], real_soc[%d]\n",
 		g_charger_chip->modify_soc, g_charger_chip->soc, soc_ajusting, oplus_gauge_get_batt_soc());
-	chg_err("[soc_ajust_feature]:soc_store[%d],[%d],[%d]\n", soc_store[0], soc_store[1], soc_store[2]);
+	chg_debug("[soc_ajust_feature]:soc_store[%d],[%d],[%d]\n", soc_store[0], soc_store[1], soc_store[2]);
 }
 
 
@@ -4929,9 +4929,9 @@ void get_time_interval(void)
 		return;
 	} else {
 		g_charger_chip->interval_2 = ktime_to_ms(ktime_get_boottime())/1000;
-		chg_err("[soc_ajust_feature]:interval[%d],[%d]\n", g_charger_chip->interval_1, g_charger_chip->interval_2);
+		chg_debug("[soc_ajust_feature]:interval[%d],[%d]\n", g_charger_chip->interval_1, g_charger_chip->interval_2);
 		if((g_charger_chip->interval_2 - g_charger_chip->interval_1) >= TIME_INTERVALE_S) {
-			chg_err("[soc_ajust_feature]:set_interval[%d],[%d]\n", g_charger_chip->interval_1, g_charger_chip->interval_2);
+			chg_debug("[soc_ajust_feature]:set_interval[%d],[%d]\n", g_charger_chip->interval_1, g_charger_chip->interval_2);
 			soc_modfiy_callback();
 			g_charger_chip->interval_1 = g_charger_chip->interval_2;
 		}
@@ -4943,17 +4943,17 @@ int get_soc_feature(void)
 	if (!g_charger_chip) {
 		return 0;
 	} else {
-		chg_err("get_soc_feature [soc_ajust_feature]:soc_ajust[%d]\n", g_charger_chip->soc_ajust);
+		chg_debug("get_soc_feature [soc_ajust_feature]:soc_ajust[%d]\n", g_charger_chip->soc_ajust);
 		return g_charger_chip->soc_ajust;
 	}
 }
 
 int set_soc_feature(void)
 {
-	chg_err("[soc_ajust_feature]: soc_ajust[%d]\n", g_charger_chip->soc_ajust);
+	chg_debug("[soc_ajust_feature]: soc_ajust[%d]\n", g_charger_chip->soc_ajust);
 	if (g_charger_chip->modify_soc) {
 		soc_store[0] = g_charger_chip->modify_soc;
-		chg_err("[soc_ajust_feature]:soc_store0=[%d]\n", soc_store[0]);
+		chg_debug("[soc_ajust_feature]:soc_store0=[%d]\n", soc_store[0]);
 	}
 	soc_ajusting = false;
 	g_charger_chip->interval_1 = ktime_to_ms(ktime_get_boottime())/1000;
