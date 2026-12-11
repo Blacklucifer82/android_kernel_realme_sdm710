@@ -1127,6 +1127,46 @@ extern int oppo_panel_update_seed_mode_unlock(struct dsi_panel *panel);
 extern void oppo_panel_process_dimming_v2_post(struct dsi_panel *panel, bool force_disable);
 #endif /* VENDOR_EDIT */
 
+static u32 rmx1851_map_brightness(u32 bl_lvl)
+{
+	static const u16 lut[][2] = {
+		{  16,   16},
+		{  24,   34},
+		{  32,   62},
+		{  48,  124},
+		{  64,  189},
+		{  96,  317},
+		{ 128,  443},
+		{ 192,  683},
+		{ 256,  913},
+		{ 384, 1337},
+		{ 512, 1660},
+		{ 768, 2114},
+		{1024, 2440},
+		{1536, 2908},
+		{2048, 3247},
+		{3072, 3738},
+		{4095, 4095},
+	};
+	int i;
+
+	if (bl_lvl <= lut[0][0])
+		return bl_lvl;
+	if (bl_lvl >= 4095)
+		return 4095;
+
+	for (i = 0; i < ARRAY_SIZE(lut) - 1; i++) {
+		if (bl_lvl <= lut[i + 1][0]) {
+			u32 x0 = lut[i][0], y0 = lut[i][1];
+			u32 x1 = lut[i + 1][0], y1 = lut[i + 1][1];
+
+			return y0 + ((bl_lvl - x0) * (y1 - y0)) / (x1 - x0);
+		}
+	}
+
+	return bl_lvl;
+}
+
 static int dsi_panel_update_backlight(struct dsi_panel *panel,
 	u32 bl_lvl)
 {
@@ -1199,6 +1239,9 @@ int dsi_panel_set_backlight(struct dsi_panel *panel, u32 bl_lvl)
 
 	if (panel->type == EXT_BRIDGE)
 		return 0;
+
+	if (bl_lvl > 1)
+		bl_lvl = rmx1851_map_brightness(bl_lvl);
 
 	pr_debug("backlight type:%d lvl:%d\n", bl->type, bl_lvl);
 	switch (bl->type) {
