@@ -446,8 +446,6 @@ static const struct bpf_func_proto bpf_seq_printf_btf_proto = {
 	.arg4_type	= ARG_ANYTHING,
 };
 
-BPF_CALL_2(bpf_perf_event_read, struct bpf_map *, map, u64, flags)
-
 static __always_inline int
 get_map_perf_counter(struct bpf_map *map, u64 flags,
 		     u64 *value, u64 *enabled, u64 *running)
