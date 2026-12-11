@@ -26,6 +26,7 @@
 #include "sde_core_irq.h"
 #include "dsi_panel.h"
 #include "sde_hw_color_processing.h"
+#include "sde_hw_color_proc_v4.h"
 
 struct sde_cp_node {
 	u32 property_id;
@@ -676,13 +677,15 @@ bool sde_cp_crtc_update_pcc(struct drm_crtc *crtc)
 	struct sde_crtc *sde_crtc = to_sde_crtc(crtc);
 	u32 num_mixers = sde_crtc->num_mixers;
 	bool pcc_skip_mode;
+	bool kcal_dirty;
 	int i = 0;
 
 	if (!is_dsi_panel(&sde_crtc->base))
 		return false;
 
 	pcc_skip_mode = is_skip_pcc(crtc);
-	if (oppo_skip_pcc == pcc_skip_mode)
+	kcal_dirty = sde_kcal_check_dirty();
+	if (oppo_skip_pcc == pcc_skip_mode && !kcal_dirty)
 		return false;
 
 	oppo_skip_pcc = pcc_skip_mode;

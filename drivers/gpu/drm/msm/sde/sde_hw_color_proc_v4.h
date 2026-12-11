@@ -36,5 +36,7 @@ void sde_setup_dspp_igcv3(struct sde_hw_dspp *ctx, void *cfg);
  * @cfg: pointer to sde_hw_cp_cfg
  */
 void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg);
+bool sde_kcal_is_active(void);
+bool sde_kcal_check_dirty(void);
 
 #endif /* _SDE_HW_COLOR_PROC_V4_H_ */

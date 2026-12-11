@@ -39,6 +39,39 @@ module_param(kcal_sat, short, 0644);
 module_param(kcal_val, short, 0644);
 module_param(kcal_cont, short, 0644);
 
+bool sde_kcal_is_active(void)
+{
+	return (kcal_red != 256 || kcal_green != 256 || kcal_blue != 256 ||
+		kcal_hue != 0 || kcal_sat != 255 || kcal_val != 255 ||
+		kcal_cont != 255);
+}
+
+bool sde_kcal_check_dirty(void)
+{
+	static unsigned short last_red = 256;
+	static unsigned short last_green = 256;
+	static unsigned short last_blue = 256;
+	static unsigned short last_hue = 0;
+	static unsigned short last_sat = 255;
+	static unsigned short last_val = 255;
+	static unsigned short last_cont = 255;
+
+	if (last_red == kcal_red && last_green == kcal_green &&
+	    last_blue == kcal_blue && last_hue == kcal_hue &&
+	    last_sat == kcal_sat && last_val == kcal_val &&
+	    last_cont == kcal_cont)
+		return false;
+
+	last_red = kcal_red;
+	last_green = kcal_green;
+	last_blue = kcal_blue;
+	last_hue = kcal_hue;
+	last_sat = kcal_sat;
+	last_val = kcal_val;
+	last_cont = kcal_cont;
+	return true;
+}
+
 static int sde_write_3d_gamut(struct sde_hw_blk_reg_map *hw,
 		struct drm_msm_3d_gamut *payload, u32 base,
 		u32 *opcode)
@@ -196,6 +229,7 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 {
 	struct sde_hw_cp_cfg *hw_cfg = cfg;
 	struct drm_msm_pcc *pcc_cfg;
+	struct drm_msm_pcc identity_pcc;
 	struct drm_msm_pcc_coeff *coeffs = NULL;
 	int i = 0;
 	int kcal_min = 20;
@@ -215,18 +249,26 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 		kcal_blue = kcal_min;
 
 	if (!hw_cfg->payload) {
-		DRM_DEBUG_DRIVER("disable pcc feature\n");
-		SDE_REG_WRITE(&ctx->hw, ctx->cap->sblk->pcc.base, 0);
-		return;
-	}
-
-	if (hw_cfg->len != sizeof(struct drm_msm_pcc)) {
+		if (!sde_kcal_is_active()) {
+			DRM_DEBUG_DRIVER("disable pcc feature\n");
+			SDE_REG_WRITE(&ctx->hw, ctx->cap->sblk->pcc.base, 0);
+			opcode = SDE_REG_READ(&ctx->hw, ctx->cap->sblk->hsic.base);
+			opcode &= ~(PA_HUE_EN | PA_SAT_EN | PA_VAL_EN | PA_CONT_EN);
+			SDE_REG_WRITE(&ctx->hw, ctx->cap->sblk->hsic.base, opcode);
+			return;
+		}
+		memset(&identity_pcc, 0, sizeof(identity_pcc));
+		identity_pcc.r.r = 0x8000;
+		identity_pcc.g.g = 0x8000;
+		identity_pcc.b.b = 0x8000;
+		pcc_cfg = &identity_pcc;
+	} else if (hw_cfg->len != sizeof(struct drm_msm_pcc)) {
 		DRM_ERROR("invalid size of payload len %d exp %zd\n",
 				hw_cfg->len, sizeof(struct drm_msm_pcc));
 		return;
+	} else {
+		pcc_cfg = hw_cfg->payload;
 	}
-
-	pcc_cfg = hw_cfg->payload;
 	for (i = 0; i < PCC_NUM_PLANES; i++) {
 		base = ctx->cap->sblk->pcc.base + (i * sizeof(u32));
 		switch (i) {
