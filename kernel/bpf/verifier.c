@@ -4927,25 +4927,6 @@ static int check_bpf_snprintf_call(struct bpf_verifier_env *env,
 	return err;
 }
 
-<<<<<<< HEAD
-=======
-static void do_refine_retval_range(struct bpf_reg_state *regs, int ret_type,
-				   int func_id,
-				   struct bpf_call_arg_meta *meta)
-{
-	struct bpf_reg_state *ret_reg = &regs[BPF_REG_0];
-
-	if (ret_type != RET_INTEGER ||
-	    (func_id != BPF_FUNC_get_stack &&
-	     func_id != BPF_FUNC_probe_read_str))
-		return;
-
-	ret_reg->smax_value = meta->msize_max_value;
-	ret_reg->s32_max_value = meta->msize_max_value;
-	reg_bounds_sync(ret_reg);
-}
-
->>>>>>> c470da6bc2ba (BACKPORT: bpf: Synchronize scalar bounds after ALU)
 static int check_helper_call(struct bpf_verifier_env *env,
 			     struct bpf_insn *insn, int *insn_idx_p)
 {
@@ -5623,7 +5604,6 @@ static int adjust_ptr_min_max_vals(struct bpf_verifier_env *env,
 				"prohibited for !root\n", dst);
 			return -EACCES;
 		}
-	}
 	}
 
 	return 0;
