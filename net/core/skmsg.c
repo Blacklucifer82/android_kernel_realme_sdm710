@@ -470,7 +470,7 @@ static void sk_psock_backlog(struct work_struct *work)
 		len = skb->len;
 		off = 0;
 		if (tcp_skb_bpf_strparser(skb)) {
-			struct strp_msg *stm = strp_msg(skb);
+			struct strp_rx_msg *stm = strp_rx_msg(skb);
 
 			off = stm->offset;
 			len = stm->full_len;
@@ -762,7 +762,7 @@ static void sk_psock_verdict_apply(struct sk_psock *psock,
 			len = skb->len;
 			off = 0;
 			if (tcp_skb_bpf_strparser(skb)) {
-				struct strp_msg *stm = strp_msg(skb);
+				struct strp_rx_msg *stm = strp_rx_msg(skb);
 
 				off = stm->offset;
 				len = stm->full_len;
