@@ -476,7 +476,9 @@ int check_ctx_reg(struct bpf_verifier_env *env,
 #include <linux/mm.h>
 static inline void *__compat_kvcalloc(size_t n, size_t size, gfp_t flags)
 {
-        return kvmalloc_array(n, size, flags | __GFP_ZERO);
+	if (n && size > SIZE_MAX / n)
+		return NULL;
+	return kvzalloc(n * size, flags);
 }
 #define kvcalloc __compat_kvcalloc
 
