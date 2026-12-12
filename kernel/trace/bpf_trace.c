@@ -1244,17 +1244,6 @@ BPF_CALL_5(bpf_perf_event_output_raw_tp, struct bpf_raw_tracepoint_args *, args,
 }
 
 static const struct bpf_func_proto bpf_perf_event_output_proto_raw_tp = {
-<<<<<<< HEAD
- 	.func           = bpf_perf_event_output_raw_tp,
- 	.gpl_only       = true,
- 	.ret_type       = RET_INTEGER,
- 	.arg1_type      = ARG_PTR_TO_CTX,
- 	.arg2_type      = ARG_CONST_MAP_PTR,
- 	.arg3_type      = ARG_ANYTHING,
- 	.arg4_type      = ARG_PTR_TO_MEM,
- 	.arg5_type      = ARG_CONST_SIZE_OR_ZERO,
- };
-=======
 	.func           = bpf_perf_event_output_raw_tp,
 	.gpl_only       = true,
 	.ret_type       = RET_INTEGER,
@@ -1264,7 +1253,6 @@ static const struct bpf_func_proto bpf_perf_event_output_proto_raw_tp = {
 	.arg4_type      = ARG_PTR_TO_RDONLY_MEM,
 	.arg5_type      = ARG_CONST_SIZE_OR_ZERO,
 };
->>>>>>> 7eb9517f900a (BACKPORT: bpf: Add MEM_RDONLY for helper args that are pointers to rdonly mem.)
 
 extern const struct bpf_func_proto bpf_skb_output_proto;
 extern const struct bpf_func_proto bpf_xdp_output_proto;

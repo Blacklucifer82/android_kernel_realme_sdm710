@@ -111,8 +111,7 @@ void bpf_map_fd_put_ptr(void *ptr)
 	 * non-sleepable program can still observe it, defer its final free
 	 * until after one ordinary RCU grace period.
 	 */
-	if (need_defer)
-		WRITE_ONCE(inner_map->free_after_rcu_gp, true);
+	WRITE_ONCE(inner_map->free_after_rcu_gp, true);
 	bpf_map_put(inner_map);
 }
 
