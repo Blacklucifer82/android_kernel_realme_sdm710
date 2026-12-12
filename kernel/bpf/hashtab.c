@@ -813,8 +813,8 @@ static struct htab_elem *alloc_htab_elem(struct bpf_htab *htab, void *key,
 		l_new = kmalloc_node(htab->elem_size, GFP_ATOMIC | __GFP_NOWARN,
 				     htab->map.numa_node);
 		if (!l_new) {
-			l_new = ERR_PTR(-ENOMEM);
-			goto dec_count;
+			atomic_dec(&htab->count);
+			return ERR_PTR(-ENOMEM);
 		}
 		check_and_init_map_value(&htab->map,
 					 l_new->key + round_up(key_size, 8));
