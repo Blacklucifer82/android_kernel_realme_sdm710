@@ -1050,6 +1050,7 @@ static inline void __compat_icmpv6_ndo_send(struct sk_buff *skb_in, u8 type, u8 
 #define COMPAT_CANNOT_USE_MAX_MTU
 #endif
 
+#if 0 /* skb_reset_redirect is backported in include/linux/skbuff.h */
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 5, 14) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 5, 0)) || (LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 29) && !defined(ISUBUNTU1910) && !defined(ISUBUNTU1904) && !defined(ISRHEL8))
 #include <linux/skbuff.h>
 #include <net/sch_generic.h>
@@ -1059,6 +1060,7 @@ static inline void skb_reset_redirect(struct sk_buff *skb)
 	skb_reset_tc(skb);
 #endif
 }
+#endif
 #endif
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3, 14, 0) && !defined(ISRHEL7)

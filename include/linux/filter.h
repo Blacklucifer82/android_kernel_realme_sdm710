@@ -711,6 +711,8 @@ static __always_inline u32 bpf_prog_run(const struct bpf_prog *prog,
 	return __bpf_prog_run(prog, ctx, bpf_dispatcher_nop_func);
 }
 
+#define BPF_PROG_RUN(prog, ctx) bpf_prog_run(prog, ctx)
+
 /*
  * Use in preemptible and therefore migratable context to make sure the
  * execution of the BPF program runs on one CPU.
