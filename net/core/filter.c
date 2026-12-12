@@ -7604,7 +7604,7 @@ bool bpf_sock_is_valid_access(int off, int size, enum bpf_access_type type,
 		return bpf_ctx_narrow_access_ok(off, size, size_default);
 	case bpf_ctx_range(struct bpf_sock, dst_port):
 		field_size = size == size_default ?
-			size_default : sizeof_field(struct bpf_sock, dst_port);
+			size_default : FIELD_SIZEOF(struct bpf_sock, dst_port);
 		bpf_ctx_record_field_size(info, field_size);
 		return bpf_ctx_narrow_access_ok(off, size, field_size);
 	case offsetofend(struct bpf_sock, dst_port) ...

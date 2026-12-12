@@ -1176,11 +1176,6 @@ static void sock_hash_free(struct bpf_map *map)
 	kfree(htab);
 }
 
-static void *sock_hash_lookup(struct bpf_map *map, void *key)
-{
-	return __sock_hash_lookup_elem(map, key);
-}
-
 static void *sock_hash_lookup_sys(struct bpf_map *map, void *key)
 {
 	struct sock *sk;
