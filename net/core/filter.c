@@ -3945,6 +3945,10 @@ static const struct bpf_func_proto bpf_xdp_redirect_map_proto = {
 	.arg3_type      = ARG_ANYTHING,
 };
 
+#ifdef CONFIG_INET
+u64 bpf_sock_ops_store_hdr_opt(u64 r1, u64 r2, u64 r3, u64 r4, u64 r5);
+#endif
+
 bool bpf_helper_changes_pkt_data(void *func)
 {
 	if (func == bpf_skb_vlan_push ||
@@ -4822,9 +4826,9 @@ do {									\
 			tp = tcp_sk(sk);
 
 			if (optlen <= 0 || !tp->saved_syn ||
-			    optlen > tp->saved_syn[0])
+			    optlen > tcp_saved_syn_len(tp->saved_syn))
 				goto err_clear;
-			memcpy(optval, tp->saved_syn + 1, optlen);
+			memcpy(optval, tp->saved_syn->data, optlen);
 			break;
 		default:
 			goto err_clear;
@@ -8527,7 +8531,7 @@ static u32 sock_ops_convert_ctx_access(enum bpf_access_type type,
 	case offsetof(struct bpf_sock_ops, skb_tcp_flags):
 		off = offsetof(struct sk_buff, cb);
 		off += offsetof(struct tcp_skb_cb, tcp_flags);
-		*target_size = sizeof_field(struct tcp_skb_cb, tcp_flags);
+		*target_size = FIELD_SIZEOF(struct tcp_skb_cb, tcp_flags);
 		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct bpf_sock_ops_kern,
 						       skb),
 				      si->dst_reg, si->src_reg,
