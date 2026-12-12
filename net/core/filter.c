@@ -3417,43 +3417,6 @@ static const struct bpf_func_proto sk_skb_adjust_room_proto = {
 	.arg4_type	= ARG_ANYTHING,
 };
 
-BPF_CALL_4(sk_skb_adjust_room, struct sk_buff *, skb, s32, len_diff,
-	   u32, mode, u64, flags)
-{
-	u32 len_diff_abs = abs(len_diff);
-	bool shrink = len_diff < 0;
-	int ret = 0;
-
-	if (unlikely(flags || mode))
-		return -EINVAL;
-	if (unlikely(len_diff_abs > 0xfffU))
-		return -EFAULT;
-
-	if (!shrink) {
-		ret = skb_cow(skb, len_diff);
-		if (unlikely(ret < 0))
-			return ret;
-		__skb_push(skb, len_diff_abs);
-		memset(skb->data, 0, len_diff_abs);
-	} else {
-		if (unlikely(!pskb_may_pull(skb, len_diff_abs)))
-			return -ENOMEM;
-		__skb_pull(skb, len_diff_abs);
-	}
-
-	return ret;
-}
-
-static const struct bpf_func_proto sk_skb_adjust_room_proto = {
-	.func		= sk_skb_adjust_room,
-	.gpl_only	= false,
-	.ret_type	= RET_INTEGER,
-	.arg1_type	= ARG_PTR_TO_CTX,
-	.arg2_type	= ARG_ANYTHING,
-	.arg3_type	= ARG_ANYTHING,
-	.arg4_type	= ARG_ANYTHING,
-};
-
 BPF_CALL_4(bpf_skb_adjust_room, struct sk_buff *, skb, s32, len_diff,
 	   u32, mode, u64, flags)
 {
@@ -4768,7 +4731,7 @@ BPF_CALL_1(bpf_get_socket_ptr_cookie, struct sock *, sk)
 	return sock_gen_cookie(sk);
 }
 
-static const struct bpf_func_proto bpf_get_socket_ptr_cookie_proto = {
+const struct bpf_func_proto bpf_get_socket_ptr_cookie_proto = {
 	.func		= bpf_get_socket_ptr_cookie,
 	.gpl_only	= false,
 	.ret_type	= RET_INTEGER,
@@ -6584,28 +6547,6 @@ sock_addr_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
 		default:
 			return NULL;
 		}
-	case BPF_FUNC_get_socket_cookie:
-		return &bpf_get_socket_cookie_sock_addr_proto;
-	case BPF_FUNC_get_netns_cookie:
-		return &bpf_get_netns_cookie_sock_addr_proto;
-	case BPF_FUNC_get_local_storage:
-		return &bpf_get_local_storage_proto;
-	case BPF_FUNC_perf_event_output:
-		return &bpf_event_output_data_proto;
-	case BPF_FUNC_get_current_pid_tgid:
-		return &bpf_get_current_pid_tgid_proto;
-	case BPF_FUNC_get_current_comm:
-		return &bpf_get_current_comm_proto;
-#ifdef CONFIG_CGROUPS
-	case BPF_FUNC_get_current_cgroup_id:
-		return &bpf_get_current_cgroup_id_proto;
-	case BPF_FUNC_get_current_ancestor_cgroup_id:
-		return &bpf_get_current_ancestor_cgroup_id_proto;
-#endif
-#ifdef CONFIG_CGROUP_NET_CLASSID
-	case BPF_FUNC_get_cgroup_classid:
-		return &bpf_get_cgroup_classid_curr_proto;
-#endif
 #ifdef CONFIG_INET
 	case BPF_FUNC_sk_lookup_tcp:
 		return &bpf_sock_addr_sk_lookup_tcp_proto;
@@ -6667,12 +6608,6 @@ cg_skb_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
 #ifdef CONFIG_SOCK_CGROUP_DATA
 	case BPF_FUNC_skb_cgroup_id:
 		return &bpf_skb_cgroup_id_proto;
-	case BPF_FUNC_skb_ancestor_cgroup_id:
-		return &bpf_skb_ancestor_cgroup_id_proto;
-	case BPF_FUNC_sk_cgroup_id:
-		return &bpf_sk_cgroup_id_proto;
-	case BPF_FUNC_sk_ancestor_cgroup_id:
-		return &bpf_sk_ancestor_cgroup_id_proto;
 #endif
 #ifdef CONFIG_INET
 	case BPF_FUNC_skc_lookup_tcp:
@@ -8196,15 +8131,6 @@ static u32 bpf_convert_ctx_access(enum bpf_access_type type,
 				      offsetof(struct sk_buff, sk));
 		break;
 
-	case offsetof(struct __sk_buff, flow_keys):
- 		off  = si->off;
- 		off -= offsetof(struct __sk_buff, flow_keys);
- 		off += offsetof(struct sk_buff, cb);
- 		off += offsetof(struct qdisc_skb_cb, flow_keys);
- 		*insn++ = BPF_LDX_MEM(BPF_SIZEOF(void *), si->dst_reg,
- 				      si->src_reg, off);
- 		break;
-
 	case offsetof(struct __sk_buff, tstamp):
 		BUILD_BUG_ON(FIELD_SIZEOF(struct sk_buff, tstamp) != 8);
 
@@ -9199,109 +9125,11 @@ static u32 sk_msg_convert_ctx_access(enum bpf_access_type type,
 				      si->dst_reg, si->src_reg,
 				      offsetof(struct sk_msg, sk));
 		break;
-	case offsetof(struct sk_msg_md, family):
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common, skc_family) != 2);
-
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(BPF_H, si->dst_reg, si->dst_reg,
-				      offsetof(struct sock_common, skc_family));
-		break;
-
-	case offsetof(struct sk_msg_md, remote_ip4):
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common, skc_daddr) != 4);
-
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(BPF_W, si->dst_reg, si->dst_reg,
-				      offsetof(struct sock_common, skc_daddr));
-		break;
-
-	case offsetof(struct sk_msg_md, local_ip4):
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common,
-					  skc_rcv_saddr) != 4);
-
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(
-			BPF_W, si->dst_reg, si->dst_reg,
-			offsetof(struct sock_common, skc_rcv_saddr));
-		break;
-
-	case offsetof(struct sk_msg_md, remote_ip6[0]) ...
-	     offsetof(struct sk_msg_md, remote_ip6[3]):
-#if IS_ENABLED(CONFIG_IPV6)
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common,
-					  skc_v6_daddr.s6_addr32[0]) != 4);
-
-		off = si->off - offsetof(struct sk_msg_md, remote_ip6[0]);
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(
-			BPF_W, si->dst_reg, si->dst_reg,
-			offsetof(struct sock_common,
-				 skc_v6_daddr.s6_addr32[0]) + off);
-#else
-		*insn++ = BPF_MOV32_IMM(si->dst_reg, 0);
-#endif
-		break;
-
-	case offsetof(struct sk_msg_md, local_ip6[0]) ...
-	     offsetof(struct sk_msg_md, local_ip6[3]):
-#if IS_ENABLED(CONFIG_IPV6)
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common,
-					  skc_v6_rcv_saddr.s6_addr32[0]) != 4);
-
-		off = si->off - offsetof(struct sk_msg_md, local_ip6[0]);
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(
-			BPF_W, si->dst_reg, si->dst_reg,
-			offsetof(struct sock_common,
-				 skc_v6_rcv_saddr.s6_addr32[0]) + off);
-#else
-		*insn++ = BPF_MOV32_IMM(si->dst_reg, 0);
-#endif
-		break;
-
-	case offsetof(struct sk_msg_md, remote_port):
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common, skc_dport) != 2);
-
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(BPF_H, si->dst_reg, si->dst_reg,
-				      offsetof(struct sock_common, skc_dport));
-#ifndef __BIG_ENDIAN_BITFIELD
-		*insn++ = BPF_ALU32_IMM(BPF_LSH, si->dst_reg, 16);
-#endif
-		break;
-
-	case offsetof(struct sk_msg_md, local_port):
-		BUILD_BUG_ON(FIELD_SIZEOF(struct sock_common, skc_num) != 2);
-
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
-		*insn++ = BPF_LDX_MEM(BPF_H, si->dst_reg, si->dst_reg,
-				      offsetof(struct sock_common, skc_num));
-		break;
 
 	case offsetof(struct sk_msg_md, size):
 		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg_sg, size),
 				      si->dst_reg, si->src_reg,
 				      offsetof(struct sk_msg_sg, size));
-		break;
-
-	case offsetof(struct sk_msg_md, sk):
-		*insn++ = BPF_LDX_MEM(BPF_FIELD_SIZEOF(struct sk_msg, sk),
-				      si->dst_reg, si->src_reg,
-				      offsetof(struct sk_msg, sk));
 		break;
 	}
 

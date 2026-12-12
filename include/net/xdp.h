@@ -46,6 +46,16 @@ struct xdp_txq_info {
 	struct net_device *dev;
 };
 
+struct xdp_buff {
+	void *data;
+	void *data_end;
+	void *data_meta;
+	void *data_hard_start;
+	u32 frame_sz;
+	struct xdp_rxq_info *rxq;
+	struct xdp_txq_info *txq;
+};
+
 /* Reserve the skb_shared_info tailroom when growing an XDP packet. */
 static inline void *xdp_data_hard_end(const struct xdp_buff *xdp)
 {

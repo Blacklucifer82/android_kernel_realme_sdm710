@@ -6476,8 +6476,16 @@ do_sim:
 					env->insn_idx);
 	if (!ptr_is_dst_reg && ret)
 		*dst_reg = tmp;
-	return !ret ? REASON_STACK : 0;
+	return !ret ? -EFAULT : 0;
 }
+
+enum {
+	REASON_BOUNDS	= 1,
+	REASON_TYPE	= 2,
+	REASON_PATHS	= 3,
+	REASON_LIMIT	= 4,
+	REASON_STACK	= 5,
+};
 
 static void sanitize_mark_insn_seen(struct bpf_verifier_env *env)
 {
