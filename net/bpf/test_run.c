@@ -361,7 +361,6 @@ out:
 	return ret;
 }
 
-<<<<<<< HEAD
 int bpf_prog_test_run_flow_dissector(struct bpf_prog *prog,
 				     const union bpf_attr *kattr,
 				     union bpf_attr __user *uattr)
