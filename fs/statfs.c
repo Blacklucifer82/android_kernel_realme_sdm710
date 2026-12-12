@@ -76,17 +76,7 @@ static int statfs_by_dentry(struct dentry *dentry, struct kstatfs *buf)
 }
 
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-int statfs_by_dentry_wrapper(struct dentry *dentry, struct kstatfs *buf)
-{
-	return statfs_by_dentry(dentry, buf);
-}
-
-int calculate_f_flags_wrapper(struct vfsmount *mnt)
-{
-	return calculate_f_flags(mnt);
-}
-
-static int susfs_statfs_by_dentry(struct dentry *dentry, struct vfsmount *mnt, struct kstatfs *buf, bool *is_fuse)
+static int susfs_statfs_by_dentry(struct dentry *dentry, struct kstatfs *buf, bool *is_fuse)
 {
 	int retval;
 
@@ -97,17 +87,12 @@ static int susfs_statfs_by_dentry(struct dentry *dentry, struct vfsmount *mnt, s
 	retval = security_sb_statfs(dentry);
 	if (retval)
 		return retval;
-	if (!susfs_sus_kstat_spoof_vfs_statfs(d_backing_inode(dentry), buf, is_fuse)) {
-		if (buf->f_frsize == 0)
-			buf->f_frsize = buf->f_bsize;
-		return retval;
-	}
+	if (susfs_sus_kstat_spoof_vfs_statfs(d_backing_inode(dentry), buf, is_fuse))
+		goto orig_flow;
 	retval = dentry->d_sb->s_op->statfs(dentry, buf);
-	if (retval == 0) {
-		buf->f_flags = calculate_f_flags(mnt);
-		if (buf->f_frsize == 0)
-			buf->f_frsize = buf->f_bsize;
-	}
+orig_flow:
+	if (retval == 0 && buf->f_frsize == 0)
+		buf->f_frsize = buf->f_bsize;
 	return retval;
 }
 #endif
@@ -122,7 +107,8 @@ int vfs_statfs(struct path *path, struct kstatfs *buf)
 		bool is_fuse = false;
 
 		if (susfs_is_inode_sus_kstat(inode, &is_fuse)) {
-			return susfs_statfs_by_dentry(path->dentry, path->mnt, buf, &is_fuse);
+			error = susfs_statfs_by_dentry(path->dentry, buf, &is_fuse);
+			goto bypass_orig_flow;
 		}
 	}
 #endif
