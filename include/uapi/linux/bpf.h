@@ -203,6 +203,7 @@ enum bpf_prog_type {
 	BPF_PROG_TYPE_LSM = 29,
 	BPF_PROG_TYPE_SK_LOOKUP = 30,
 	BPF_PROG_TYPE_SYSCALL = 31, /* a program that can execute syscalls */
+	BPF_PROG_TYPE_FUSE = 32,
 };
 
 enum bpf_attach_type {
