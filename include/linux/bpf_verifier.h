@@ -504,13 +504,6 @@ int check_ctx_reg(struct bpf_verifier_env *env,
 
 #include <linux/vmalloc.h>
 #include <linux/mm.h>
-static inline void *__compat_kvcalloc(size_t n, size_t size, gfp_t flags)
-{
-	if (n && size > SIZE_MAX / n)
-		return NULL;
-	return kvzalloc(n * size, flags);
-}
-#define kvcalloc __compat_kvcalloc
 
 /* Kept in verifier.h because this dereferences tgt_prog. */
 static inline u64 bpf_trampoline_compute_key(const struct bpf_prog *tgt_prog,

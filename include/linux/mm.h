@@ -578,6 +578,12 @@ static inline void *kvzalloc(size_t size, gfp_t flags)
 {
 	return kvmalloc(size, flags | __GFP_ZERO);
 }
+static inline void *kvcalloc(size_t n, size_t size, gfp_t flags)
+{
+	if (n && size > SIZE_MAX / n)
+		return NULL;
+	return kvzalloc(n * size, flags);
+}
 
 extern void kvfree(const void *addr);
 
