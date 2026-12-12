@@ -97,19 +97,19 @@ static u64 time_to_jiffies(u64 sec, u32 nsec)
  * Set dentry and possibly attribute timeouts from the lookup/mk*
  * replies
  */
-static void fuse_change_entry_timeout(struct dentry *entry,
-				      struct fuse_entry_out *o)
+void fuse_change_entry_timeout(struct dentry *entry,
+			       struct fuse_entry_out *o)
 {
 	fuse_dentry_settime(entry,
 		time_to_jiffies(o->entry_valid, o->entry_valid_nsec));
 }
 
-static u64 attr_timeout(struct fuse_attr_out *o)
+u64 attr_timeout(struct fuse_attr_out *o)
 {
 	return time_to_jiffies(o->attr_valid, o->attr_valid_nsec);
 }
 
-static u64 entry_attr_timeout(struct fuse_entry_out *o)
+u64 entry_attr_timeout(struct fuse_entry_out *o)
 {
 	return time_to_jiffies(o->attr_valid, o->attr_valid_nsec);
 }
@@ -2651,8 +2651,8 @@ static int fuse_link(struct dentry *entry, struct inode *newdir,
 	return err;
 }
 
-static void fuse_fillattr(struct inode *inode, struct fuse_attr *attr,
-			  struct kstat *stat)
+void fuse_fillattr(struct inode *inode, struct fuse_attr *attr,
+		   struct kstat *stat)
 {
 	unsigned int blkbits;
 	struct fuse_conn *fc = get_fuse_conn(inode);
@@ -3535,8 +3535,8 @@ static int fuse_readdir(struct file *file, struct dir_context *ctx)
 						file, ctx,
 						attr_version);
 		} else {
-			err = parse_dirfile(page_address(page), nbytes, file,
-					    ctx);
+			err = fuse_parse_dirfile(page_address(page), nbytes,
+						 file, ctx);
 		}
 	}
 
