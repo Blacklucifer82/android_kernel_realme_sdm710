@@ -1812,7 +1812,10 @@ static void __migrate_hrtimers(unsigned int scpu, bool remove_pinned)
 
 	/* Check, if we got expired work to do */
 	__hrtimer_peek_ahead_timers();
-	_local_bh_enable();
+	if (in_irq())
+		preempt_count_sub(SOFTIRQ_DISABLE_OFFSET);
+	else
+		_local_bh_enable();
 	local_irq_restore(flags);
 }
 
