@@ -1812,8 +1812,8 @@ static void __migrate_hrtimers(unsigned int scpu, bool remove_pinned)
 
 	/* Check, if we got expired work to do */
 	__hrtimer_peek_ahead_timers();
-	local_bh_enable();
 	local_irq_restore(flags);
+	local_bh_enable();
 }
 
 int hrtimers_dead_cpu(unsigned int scpu)
