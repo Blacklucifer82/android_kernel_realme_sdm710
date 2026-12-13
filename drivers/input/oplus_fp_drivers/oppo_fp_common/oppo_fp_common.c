@@ -178,14 +178,20 @@ static int fp_gpio_parse_parent_dts(struct fp_data *fp_data)
     }
     else {
         for (fp_id_index = 0; fp_id_index < fp_data->fp_id_amount; fp_id_index++) {
+            static int defer_cnt = 0;
             char fp_gpio_current_node[FP_ID_MAX_LENGTH] = {0};
             snprintf(fp_gpio_current_node, FP_ID_MAX_LENGTH - 1, "%s%d", FP_GPIO_PREFIX_NODE, fp_id_index);
             dev_info(fp_data->dev, "fp_gpio_current_node: %s\n", fp_gpio_current_node);
             fp_data->gpio_index[fp_id_index] = of_get_named_gpio(np, fp_gpio_current_node, 0);
-            if (fp_data->gpio_index[fp_id_index] == -EPROBE_DEFER) {
+            if (fp_data->gpio_index[fp_id_index] == -EPROBE_DEFER && defer_cnt++ < 2) {
                 dev_info(fp_data->dev, "the param %s is not ready, defer probe\n", fp_gpio_current_node);
                 ret = -EPROBE_DEFER;
                 goto exit;
+            }
+            if (fp_data->gpio_index[fp_id_index] == -EPROBE_DEFER) {
+                dev_info(fp_data->dev, "the param %s unavailable, fallback fp_id = 0\n", fp_gpio_current_node);
+                fp_data->fp_id[fp_id_index] = 0;
+                continue;
             }
             if (fp_data->gpio_index[fp_id_index] < 0) {
                 dev_err(fp_data->dev, "the param %s is not found !\n", fp_gpio_current_node);
