@@ -1215,7 +1215,8 @@ void ion_pages_sync_for_device(struct device *dev, struct page *page,
 {
 	struct scatterlist sg;
 
-	WARN_ONCE(!dev, "A device is required for dma_sync\n");
+	if (!dev)
+		pr_debug_once("ion_pages_sync_for_device: no device for dma_sync\n");
 
 	sg_init_table(&sg, 1);
 	sg_set_page(&sg, page, size, 0);
