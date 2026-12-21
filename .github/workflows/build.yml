@@ -28,7 +28,7 @@ env:
   CROSS_COMPILE_ARM32: arm-linux-gnueabi-
 
   # Google AOSP Clang
-  CLANG_VERSION: r614150
+  CLANG_VERSION: r639965
 
   KBUILD_BUILD_USER: Trishula
   KBUILD_BUILD_HOST: github-actions
@@ -117,7 +117,7 @@ jobs:
           max-size: 10G
 
       # ------------------------------------------------------------
-      # Install AOSP Clang r614150
+      # Install AOSP Clang r639965
       # ------------------------------------------------------------
       - name: Install AOSP Clang ${{ env.CLANG_VERSION }}
         shell: bash
