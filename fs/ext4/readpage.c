@@ -67,23 +67,20 @@ static inline bool ext4_bio_encrypted(struct bio *bio)
  * status of that page is hard.  See end_buffer_async_read() for the details.
  * There is no point in duplicating all that complexity.
  */
-static void mpage_end_io(struct bio *bio)
+struct ext4_decrypt_ctx {
+	struct bio *bio;
+	struct work_struct work;
+};
+
+static void __mpage_end_io(struct bio *bio)
 {
 	struct bio_vec *bv;
 	int i;
 
-	if (ext4_bio_encrypted(bio)) {
-		if (bio->bi_error) {
-			fscrypt_release_ctx(bio->bi_private);
-		} else {
-			fscrypt_enqueue_decrypt_bio(bio->bi_private, bio);
-			return;
-		}
-	}
 	bio_for_each_segment_all(bv, bio, i) {
 		struct page *page = bv->bv_page;
 
-		if (!bio->bi_error) {
+		if (!bio->bi_error && !PageError(page)) {
 			SetPageUptodate(page);
 		} else {
 			ClearPageUptodate(page);
@@ -92,7 +89,29 @@ static void mpage_end_io(struct bio *bio)
 		unlock_page(page);
 	}
 
+	kfree(bio->bi_private);
 	bio_put(bio);
+}
+
+static void ext4_decrypt_work(struct work_struct *work)
+{
+	struct ext4_decrypt_ctx *ctx =
+		container_of(work, struct ext4_decrypt_ctx, work);
+
+	fscrypt_decrypt_bio(ctx->bio);
+	__mpage_end_io(ctx->bio);
+}
+
+static void mpage_end_io(struct bio *bio)
+{
+	if (ext4_bio_encrypted(bio) && !bio->bi_error && bio->bi_private) {
+		struct ext4_decrypt_ctx *ctx = bio->bi_private;
+
+		INIT_WORK(&ctx->work, ext4_decrypt_work);
+		fscrypt_enqueue_decrypt_work(&ctx->work);
+		return;
+	}
+	__mpage_end_io(bio);
 }
 
 int ext4_mpage_readpages(struct address_space *mapping,
@@ -239,20 +258,21 @@ int ext4_mpage_readpages(struct address_space *mapping,
 			bio = NULL;
 		}
 		if (bio == NULL) {
-			struct fscrypt_ctx *ctx = NULL;
+			struct ext4_decrypt_ctx *ctx = NULL;
 
 			if (IS_ENCRYPTED(inode) && S_ISREG(inode->i_mode)) {
-				ctx = fscrypt_get_ctx(GFP_NOFS);
-				if (IS_ERR(ctx))
+				ctx = kmalloc(sizeof(*ctx), GFP_NOFS);
+				if (!ctx)
 					goto set_error_page;
 			}
 			bio = bio_alloc(GFP_KERNEL,
 				min_t(int, nr_pages, BIO_MAX_PAGES));
 			if (!bio) {
-				if (ctx)
-					fscrypt_release_ctx(ctx);
+				kfree(ctx);
 				goto set_error_page;
 			}
+			if (ctx)
+				ctx->bio = bio;
 			bio->bi_bdev = bdev;
 			bio->bi_iter.bi_sector = blocks[0] << (blkbits - 9);
 			bio->bi_end_io = mpage_end_io;
