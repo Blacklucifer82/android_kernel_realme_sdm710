@@ -878,7 +878,21 @@ struct fuse_conn {
 
 	/** List of device instances belonging to this connection */
 	struct list_head devices;
+
+	/** Credentials of the process that mounted this connection */
+	const struct cred *cred;
 };
+
+static inline const struct cred *fuse_bpf_override_creds(struct fuse_conn *fc)
+{
+	return fc && fc->cred ? override_creds(fc->cred) : NULL;
+}
+
+static inline void fuse_bpf_revert_creds(const struct cred *old_cred)
+{
+	if (old_cred)
+		revert_creds(old_cred);
+}
 
 static inline struct fuse_conn *get_fuse_conn_super(struct super_block *sb)
 {

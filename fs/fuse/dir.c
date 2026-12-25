@@ -1299,28 +1299,32 @@ static int fuse_bpf_mknod(struct inode *dir, struct dentry *entry,
 	 */
 	if (!IS_POSIXACL(backing_dir))
 		mode &= ~current_umask();
-	if (S_ISREG(mode))
-		ret = vfs_create2(parent_path.mnt, backing_dir,
-				  child_path.dentry, mode, excl);
-	else
-		ret = vfs_mknod2(parent_path.mnt, backing_dir,
-				 child_path.dentry, mode, rdev);
-	if (!ret)
-		fuse_bpf_hash_created(&child_path);
-	if (ret)
-		goto out_write;
-	created = true;
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
 
-	ret = fuse_bpf_finish_create(dir, entry, &parent_path,
-				     &child_path, mode & S_IFMT);
-out_write:
-	if (ret && created) {
-		rollback = fuse_bpf_rollback_create(&parent_path,
-					    &child_path, false);
-		if (rollback)
-			fuse_invalidate_entry_cache(entry);
-		fuse_bpf_copy_parent_attr(dir, backing_dir);
+		if (S_ISREG(mode))
+			ret = vfs_create2(parent_path.mnt, backing_dir,
+					  child_path.dentry, mode, excl);
+		else
+			ret = vfs_mknod2(parent_path.mnt, backing_dir,
+					 child_path.dentry, mode, rdev);
+		if (!ret)
+			fuse_bpf_hash_created(&child_path);
+		if (!ret) {
+			created = true;
+			ret = fuse_bpf_finish_create(dir, entry, &parent_path,
+						     &child_path, mode & S_IFMT);
+		}
+		if (ret && created) {
+			rollback = fuse_bpf_rollback_create(&parent_path,
+						    &child_path, false);
+			if (rollback)
+				fuse_invalidate_entry_cache(entry);
+			fuse_bpf_copy_parent_attr(dir, backing_dir);
+		}
+		fuse_bpf_revert_creds(old_cred);
 	}
+out_write:
 	inode_unlock(backing_dir);
 	mnt_drop_write(parent_path.mnt);
 out_paths:
@@ -1396,24 +1400,27 @@ static int fuse_bpf_mkdir(struct inode *dir, struct dentry *entry,
 	/* As in fuse_bpf_mknod(): umask only without POSIX ACLs */
 	if (!IS_POSIXACL(backing_dir))
 		mode &= ~current_umask();
-	ret = vfs_mkdir2(parent_path.mnt, backing_dir,
-			 child_path.dentry, mode);
-	if (!ret)
-		fuse_bpf_hash_created(&child_path);
-	if (ret)
-		goto out_write;
-	created = true;
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
 
-	ret = fuse_bpf_finish_create(dir, entry, &parent_path,
-				     &child_path, S_IFDIR);
-out_write:
-	if (ret && created) {
-		rollback = fuse_bpf_rollback_create(&parent_path,
-					    &child_path, true);
-		if (rollback)
-			fuse_invalidate_entry_cache(entry);
-		fuse_bpf_copy_parent_attr(dir, backing_dir);
+		ret = vfs_mkdir2(parent_path.mnt, backing_dir,
+				 child_path.dentry, mode);
+		if (!ret) {
+			fuse_bpf_hash_created(&child_path);
+			created = true;
+			ret = fuse_bpf_finish_create(dir, entry, &parent_path,
+						     &child_path, S_IFDIR);
+		}
+		if (ret && created) {
+			rollback = fuse_bpf_rollback_create(&parent_path,
+						    &child_path, true);
+			if (rollback)
+				fuse_invalidate_entry_cache(entry);
+			fuse_bpf_copy_parent_attr(dir, backing_dir);
+		}
+		fuse_bpf_revert_creds(old_cred);
 	}
+out_write:
 	inode_unlock(backing_dir);
 	mnt_drop_write(parent_path.mnt);
 out_paths:
@@ -1547,6 +1554,8 @@ static int fuse_bpf_create_open(struct inode *dir, struct dentry *entry,
 		else
 			ret = 0;
 	} else {
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
+
 		/* As in fuse_bpf_mknod(): umask only without POSIX ACLs */
 		if (!IS_POSIXACL(backing_dir))
 			mode &= ~current_umask();
@@ -1555,6 +1564,7 @@ static int fuse_bpf_create_open(struct inode *dir, struct dentry *entry,
 				  !!(flags & O_EXCL));
 		if (!ret)
 			created = true;
+		fuse_bpf_revert_creds(old_cred);
 	}
 	if (!ret)
 		fuse_bpf_hash_created(&child_path);
@@ -1675,8 +1685,13 @@ static int fuse_bpf_symlink(struct inode *dir, struct dentry *entry,
 	ret = fuse_bpf_relookup(entry, &parent_path, &child_path);
 	if (ret)
 		goto out_write;
-	ret = vfs_symlink2(parent_path.mnt, backing_dir,
-			   child_path.dentry, link_copy);
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
+
+		ret = vfs_symlink2(parent_path.mnt, backing_dir,
+				   child_path.dentry, link_copy);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	if (!ret)
 		fuse_bpf_hash_created(&child_path);
 	if (ret)
@@ -1879,9 +1894,13 @@ static int fuse_bpf_remove(struct inode *dir, struct dentry *entry,
 					&child_path);
 		if (!ret && d_inode(child_path.dentry) != backing_inode)
 			ret = -ESTALE;
-		if (!ret)
+		if (!ret) {
+			const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
+
 			ret = vfs_rmdir2(parent_path.mnt, backing_dir,
 					 child_path.dentry);
+			fuse_bpf_revert_creds(old_cred);
+		}
 		inode_unlock(backing_dir);
 	} else {
 retry_unlink:
@@ -1890,10 +1909,14 @@ retry_unlink:
 					&child_path);
 		if (!ret && d_inode(child_path.dentry) != backing_inode)
 			ret = -ESTALE;
-		if (!ret)
+		if (!ret) {
+			const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
+
 			ret = vfs_unlink2(parent_path.mnt, backing_dir,
 					  child_path.dentry,
 					  &delegated_inode);
+			fuse_bpf_revert_creds(old_cred);
+		}
 		inode_unlock(backing_dir);
 		if (delegated_inode) {
 			int delegated_ret;
@@ -2046,10 +2069,14 @@ static int fuse_bpf_link(struct dentry *entry, struct inode *newdir,
  retry_link:
 	inode_lock_nested(backing_dir, I_MUTEX_PARENT);
 	ret = fuse_bpf_relookup(newent, &parent_path, &child_path);
-	if (!ret)
+	if (!ret) {
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(newdir));
+
 		ret = vfs_link2(parent_path.mnt, source_path.dentry,
 				backing_dir, child_path.dentry,
 				&delegated_inode);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	if (!ret) {
 		fuse_bpf_hash_created(&child_path);
 		d_instantiate(newent, linked_inode);
@@ -2440,13 +2467,17 @@ retry_rename:
 		ret = flags & RENAME_EXCHANGE ? -EINVAL : -ENOTEMPTY;
 	else
 		ret = fuse_bpf_rename_locked(oldent, newent, &paths);
-	if (!ret)
+	if (!ret) {
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(olddir));
+
 		ret = vfs_rename2(paths.old_parent.mnt,
 				  d_inode(paths.old_parent.dentry),
 				  paths.old_child.dentry,
 				  d_inode(paths.new_parent.dentry),
 				  paths.new_child.dentry,
 				  &delegated_inode, flags);
+		fuse_bpf_revert_creds(old_cred);
+	}
 out_unlock:
 	unlock_rename(paths.old_parent.dentry, paths.new_parent.dentry);
 	if (delegated_inode) {

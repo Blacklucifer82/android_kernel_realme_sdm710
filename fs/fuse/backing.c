@@ -593,7 +593,12 @@ int fuse_getattr_backing(struct fuse_bpf_args *args,
 		goto out_path;
 
 	backing_inode = d_inode(backing_path.dentry);
-	ret = vfs_getattr(&backing_path, &lower_stat);
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(inode));
+
+		ret = vfs_getattr(&backing_path, &lower_stat);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	if (!ret) {
 		memset(out, 0, sizeof(*out));
 		fuse_stat_to_attr(get_fuse_conn(inode), backing_inode,
@@ -963,8 +968,13 @@ int fuse_setattr_backing(struct fuse_bpf_args *args,
 	}
 
 	inode_lock(backing_inode);
-	ret = notify_change2(backing_path.mnt, backing_path.dentry,
-			     &lower_attr, NULL);
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(fc);
+
+		ret = notify_change2(backing_path.mnt, backing_path.dentry,
+				     &lower_attr, NULL);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	inode_unlock(backing_inode);
 	if (write_inode)
 		put_write_access(write_inode);
@@ -1867,21 +1877,32 @@ int fuse_open_backing(struct fuse_bpf_args *args, struct inode *inode,
 		ret = -EISDIR;
 		goto out_path;
 	}
-	ret = inode_permission2(path.mnt, backing_inode, MAY_OPEN | mask);
-	if (ret)
-		goto out_path;
-	if (IS_APPEND(backing_inode) &&
-	    (flags & O_ACCMODE) != O_RDONLY && !(flags & O_APPEND)) {
-		ret = -EPERM;
-		goto out_path;
-	}
-	if ((flags & O_NOATIME) &&
-	    !inode_owner_or_capable(backing_inode)) {
-		ret = -EPERM;
-		goto out_path;
-	}
+	{
+		struct fuse_conn *fc = get_fuse_conn(inode);
+		const struct cred *old_cred = fuse_bpf_override_creds(fc);
 
-	backing_file = dentry_open(&path, flags, current_cred());
+		ret = inode_permission2(path.mnt, backing_inode, MAY_OPEN | mask);
+		if (ret) {
+			fuse_bpf_revert_creds(old_cred);
+			goto out_path;
+		}
+		if (IS_APPEND(backing_inode) &&
+		    (flags & O_ACCMODE) != O_RDONLY && !(flags & O_APPEND)) {
+			fuse_bpf_revert_creds(old_cred);
+			ret = -EPERM;
+			goto out_path;
+		}
+		if ((flags & O_NOATIME) &&
+		    !inode_owner_or_capable(backing_inode)) {
+			fuse_bpf_revert_creds(old_cred);
+			ret = -EPERM;
+			goto out_path;
+		}
+
+		backing_file = dentry_open(&path, flags,
+					   fc && fc->cred ? fc->cred : current_cred());
+		fuse_bpf_revert_creds(old_cred);
+	}
 	if (IS_ERR(backing_file)) {
 		ret = PTR_ERR(backing_file);
 		goto out_path;
