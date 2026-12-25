@@ -959,10 +959,15 @@ int fuse_setattr_backing(struct fuse_bpf_args *args,
 		ret = invalidate_inode_pages2(inode->i_mapping);
 		if (ret)
 			goto out_write;
-		ret = fuse_setattr_prepare_truncate(&backing_path,
-						    backing_file,
-						    lower_attr.ia_size,
-						    &write_inode);
+		{
+			const struct cred *old_cred = fuse_bpf_override_creds(fc);
+
+			ret = fuse_setattr_prepare_truncate(&backing_path,
+							    backing_file,
+							    lower_attr.ia_size,
+							    &write_inode);
+			fuse_bpf_revert_creds(old_cred);
+		}
 		if (ret)
 			goto out_write;
 	}
@@ -1109,7 +1114,12 @@ int fuse_access_backing(struct fuse_bpf_args *args,
 		ret = -EROFS;
 		goto out_mnt;
 	}
-	ret = inode_permission2(backing_mnt, backing_inode, checked_mask);
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(inode));
+
+		ret = inode_permission2(backing_mnt, backing_inode, checked_mask);
+		fuse_bpf_revert_creds(old_cred);
+	}
 out_mnt:
 	mntput(backing_mnt);
 	return ret;
@@ -1357,8 +1367,13 @@ int fuse_lookup_backing(struct fuse_bpf_args *args, struct inode *dir,
 
 	fuse_replace_backing_path(entry_data, &child_path);
 	inode_lock_nested(backing_dir, I_MUTEX_PARENT);
-	backing_entry = lookup_one_len2(name, parent_path.mnt, backing_parent,
-					name_size - 1);
+	{
+		const struct cred *old_cred = fuse_bpf_override_creds(get_fuse_conn(dir));
+
+		backing_entry = lookup_one_len2(name, parent_path.mnt, backing_parent,
+						name_size - 1);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	inode_unlock(backing_dir);
 	if (IS_ERR(backing_entry)) {
 		ret = PTR_ERR(backing_entry);
@@ -1707,8 +1722,14 @@ static int fuse_revalidate_backing_name(struct dentry *entry,
 		goto out_parent;
 
 	inode_lock_nested(backing_dir, I_MUTEX_PARENT);
-	current_dentry = lookup_one_len2(entry->d_name.name, parent_path.mnt,
-					 parent_path.dentry, entry->d_name.len);
+	{
+		const struct cred *old_cred =
+			fuse_bpf_override_creds(get_fuse_conn_super(entry->d_sb));
+
+		current_dentry = lookup_one_len2(entry->d_name.name, parent_path.mnt,
+						 parent_path.dentry, entry->d_name.len);
+		fuse_bpf_revert_creds(old_cred);
+	}
 	inode_unlock(backing_dir);
 	if (IS_ERR(current_dentry)) {
 		ret = PTR_ERR(current_dentry);

@@ -1085,8 +1085,12 @@ static int fuse_bpf_relookup(struct dentry *entry,
 	struct path path;
 	struct dentry *child;
 
+	const struct cred *old_cred =
+		fuse_bpf_override_creds(get_fuse_conn_super(entry->d_sb));
+
 	child = lookup_one_len2(entry->d_name.name, parent_path->mnt,
 				parent_path->dentry, entry->d_name.len);
+	fuse_bpf_revert_creds(old_cred);
 	if (IS_ERR(child))
 		return PTR_ERR(child);
 
