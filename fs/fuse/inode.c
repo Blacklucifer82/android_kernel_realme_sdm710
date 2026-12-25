@@ -916,6 +916,8 @@ void fuse_conn_put(struct fuse_conn *fc)
 	if (atomic_dec_and_test(&fc->count)) {
 		if (fc->destroy_req)
 			fuse_request_free(fc->destroy_req);
+		if (fc->cred)
+			put_cred(fc->cred);
 		fc->release(fc);
 	}
 }
@@ -1450,6 +1452,7 @@ static int fuse_fill_super(struct super_block *sb, void *data, int silent)
 
 	fuse_conn_init(fc);
 	fc->release = fuse_free_conn;
+	fc->cred = get_cred(file->f_cred);
 
 	fud = fuse_dev_alloc(fc);
 	if (!fud)
