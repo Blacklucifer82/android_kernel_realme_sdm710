@@ -926,6 +926,10 @@ static int __init fq_module_init(void)
 	ret = register_qdisc(&fq_qdisc_ops);
 	if (ret)
 		kmem_cache_destroy(fq_flow_cachep);
+#if defined(CONFIG_DEFAULT_BBR) && !defined(MODULE)
+	else
+		default_qdisc_ops = &fq_qdisc_ops;
+#endif
 	return ret;
 }
 
